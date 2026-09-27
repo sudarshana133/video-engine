@@ -1,22 +1,65 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/sudarshana133/video-engine/apps/api/handlers"
+	"github.com/sudarshana133/video-engine/internal/config"
+	"github.com/sudarshana133/video-engine/internal/db"
 )
 
 func main() {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Hello to video player"))
-	})
+	cfg := config.MustLoad()
 
-	port := ":8080"
-	fmt.Println("Server running on port" + port)
+	_, err := db.Connect(cfg.DbUrl)
 
-	err := http.ListenAndServe(port, mux)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatalf("main.db.connect: %v", err)
 	}
+	fmt.Println("DB connected")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", handlers.Health)
+
+	port := cfg.PORT
+	fmt.Println("Server running on port " + port)
+
+	server := &http.Server{
+		Addr:         ":" + port,
+		Handler:      mux,
+		ReadTimeout:  time.Second * 10,
+		WriteTimeout: time.Second * 30,
+		IdleTimeout:  time.Second * 60,
+	}
+
+	// channel for shutdown signals
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+
+	// start server in separate go routine
+	go func() {
+		log.Println("Server started on port " + port)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server error %v", err)
+		}
+	}()
+
+	<-stop
+	log.Println("Shutdown signal received")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// graceful shutdown
+	if err := server.Shutdown(ctx); err != nil {
+		log.Printf("Sever shutdown error: %v", err)
+	}
+
+	log.Printf("Server stopped")
 }
