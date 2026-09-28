@@ -10,22 +10,31 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sudarshana133/video-engine/cmd/api/handlers"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
+	"github.com/sudarshana133/video-engine/internal/handlers"
+	"github.com/sudarshana133/video-engine/internal/repository/postgres"
+	"github.com/sudarshana133/video-engine/internal/service"
 )
 
 func main() {
 	cfg := config.MustLoad()
 
-	_, err := db.Connect(cfg.DbUrl)
+	db, err := db.Connect(cfg.DbUrl)
 
 	if err != nil {
 		log.Fatalf("main.db.connect: %v", err)
 	}
 	fmt.Println("DB connected")
 	mux := http.NewServeMux()
+
+	userRepo := postgres.NewUserRepository(db)
+	authService := service.NewAuthService(userRepo)
+
+	authHandler := handlers.NewAuthHandler(authService)
+
 	mux.HandleFunc("/health", handlers.Health)
+	mux.HandleFunc("/v1/auth/register", authHandler.Register)
 
 	port := cfg.PORT
 	fmt.Println("Server running on port " + port)
