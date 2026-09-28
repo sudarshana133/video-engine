@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sudarshana133/video-engine/apps/api/handlers"
+	"github.com/sudarshana133/video-engine/cmd/api/handlers"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
 )
