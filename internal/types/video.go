@@ -1,0 +1,38 @@
+package types
+
+import "time"
+
+type Genre struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type VideoType string
+
+const (
+	VideoTypeMovie VideoType = "movie"
+	VideoTypeTV    VideoType = "tv"
+)
+
+type Status string
+
+const (
+	StatusDraft     Status = "draft"
+	StatusPublished Status = "published"
+)
+
+type Video struct {
+	ID              string    `json:"id"`
+	Title           string    `json:"title"`
+	Description     string    `json:"description"`
+	ReleaseYear     int       `json:"release_year"`
+	DurationSeconds int       `json:"duration_seconds"`
+	VideoType       VideoType `json:"video_type"`
+	Status          Status    `json:"status"`
+	ThumbnailUrl    string    `json:"thumbnail_url"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}

@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS video_genres;
+DROP TABLE IF EXISTS genres;
+DROP TABLE IF EXISTS videos;
