@@ -34,7 +34,7 @@ func main() {
 		}
 	case "down":
 		{
-			if err := m.Down(); err != nil {
+			if err := m.Steps(-1); err != nil {
 				log.Fatal(err)
 			}
 			fmt.Println("down called")

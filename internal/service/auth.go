@@ -2,19 +2,25 @@ package service
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/sudarshana133/video-engine/internal/repository"
 	"github.com/sudarshana133/video-engine/internal/types"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthService struct {
-	userRepo repository.UserRepository
+	userRepo  repository.UserRepository
+	jwtSecret []byte
 }
 
-func NewAuthService(userRepo repository.UserRepository) *AuthService {
+func NewAuthService(userRepo repository.UserRepository, jwtSecret string) *AuthService {
 	return &AuthService{
-		userRepo: userRepo,
+		userRepo:  userRepo,
+		jwtSecret: []byte(jwtSecret),
 	}
 }
 
@@ -31,4 +37,31 @@ func (s *AuthService) RegisterUser(ctx context.Context, user *types.User) error 
 		return err
 	}
 	return nil
+}
+
+func (s *AuthService) LoginUser(ctx context.Context, loginReq *types.LoginRequest) (string, error) {
+	user, err := s.userRepo.GetUserByEmailOrUsername(ctx, loginReq.Identifier)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", types.ErrInvalidCredentials
+		}
+		return "", err
+	}
+	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(loginReq.Password))
+
+	if err != nil {
+		return "", types.ErrInvalidCredentials
+	}
+
+	// Generate jwt token
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"username": user.Username,
+		"id":       user.Id,
+		"exp":      time.Now().Add(time.Minute * 2).Unix(),
+	})
+	tokenString, err := token.SignedString(s.jwtSecret)
+	if err != nil {
+		return "", err
+	}
+	return tokenString, nil
 }

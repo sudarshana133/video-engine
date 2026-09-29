@@ -29,12 +29,13 @@ func main() {
 	mux := http.NewServeMux()
 
 	userRepo := postgres.NewUserRepository(db)
-	authService := service.NewAuthService(userRepo)
+	authService := service.NewAuthService(userRepo, cfg.JwtSecret)
 
 	authHandler := handlers.NewAuthHandler(authService)
 
 	mux.HandleFunc("/health", handlers.Health)
-	mux.HandleFunc("/v1/auth/register", authHandler.Register)
+	mux.HandleFunc("POST /v1/auth/register", authHandler.Register)
+	mux.HandleFunc("POST /v1/auth/login", authHandler.Login)
 
 	port := cfg.PORT
 	fmt.Println("Server running on port " + port)

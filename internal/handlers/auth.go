@@ -48,12 +48,48 @@ func (ah *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	error := ah.authService.RegisterUser(r.Context(), &user)
 
 	if error != nil {
-		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		if errors.Is(error, types.ErrDuplicateEmail) || errors.Is(error, types.ErrDuplicateUsername) {
+			response.WriteJson(w, http.StatusConflict, response.GeneralError(error))
+			return
+		}
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(error))
 		return
 	}
 
-	response.WriteJson(w, http.StatusCreated, map[string]any{
+	response.WriteJson(w, http.StatusCreated, map[string]string{
 		"message": "user registered",
 		"user_id": user.Id,
+	})
+}
+
+func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var loginRequest types.LoginRequest
+
+	err := json.NewDecoder(r.Body).Decode(&loginRequest)
+
+	if errors.Is(err, io.EOF) {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+		return
+	}
+
+	if err != nil {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+		return
+	}
+
+	// request validation
+	if err := validator.New().Struct(loginRequest); err != nil {
+		validationErrs := err.(validator.ValidationErrors)
+		response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validationErrs))
+		return
+	}
+
+	token, err := ah.authService.LoginUser(r.Context(), &loginRequest)
+	if err != nil {
+		response.WriteJson(w, http.StatusUnauthorized, response.GeneralError(err))
+		return
+	}
+	response.WriteJson(w, http.StatusOK, map[string]string{
+		"accessToken": token,
 	})
 }

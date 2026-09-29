@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/sudarshana133/video-engine/internal/types"
 )
 
@@ -27,7 +29,31 @@ func (userRepo *UserRepository) CreateUser(ctx context.Context, user *types.User
 	err := userRepo.db.QueryRowContext(ctx, query, user.Username, user.Email, user.Password).Scan(&user.Id, &user.CreatedAt, &user.UpdatedAt)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			switch pgErr.ConstraintName {
+			case "user_email_key":
+				return types.ErrDuplicateEmail
+			case "user_username_key":
+				return types.ErrDuplicateUsername
+			}
+		}
 		return err
 	}
 	return nil
+}
+
+func (userRepo *UserRepository) GetUserByEmailOrUsername(ctx context.Context, identifier string) (*types.User, error) {
+	query := `
+		SELECT id, username, password FROM users
+		WHERE username=$1 OR email=$1
+	`
+	var user types.User
+	err := userRepo.db.QueryRowContext(ctx, query, identifier).Scan(&user.Id, &user.Username, &user.Password)
+
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
