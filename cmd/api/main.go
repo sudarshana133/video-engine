@@ -28,15 +28,22 @@ func main() {
 	}
 	fmt.Println("DB connected")
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", handlers.Health)
 
-	userRepo := postgres.NewUserRepository(db)
-	authService := service.NewAuthService(userRepo, cfg.JwtSecret)
-
-	authHandler := handlers.NewAuthHandler(authService)
+	// Middlewares
 	authMiddleware := middleware.NewAuthMiddleware(cfg.JwtSecret)
 
-	mux.HandleFunc("GET /health", handlers.Health)
+	// Authentication
+	userRepo := postgres.NewUserRepository(db)
+	authService := service.NewAuthService(userRepo, cfg.JwtSecret)
+	authHandler := handlers.NewAuthHandler(authService)
 	authHandler.RegisterRoutes(mux, authMiddleware)
+
+	// Videos
+	videoRepo := postgres.NewVideoRepository(db)
+	videoService := service.NewVideoService(videoRepo)
+	videoHandler := handlers.NewVideoHandler(*videoService)
+	videoHandler.RegisterRoutes(mux, authMiddleware)
 
 	port := cfg.PORT
 	fmt.Println("Server running on port " + port)

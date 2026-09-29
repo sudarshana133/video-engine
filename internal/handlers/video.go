@@ -1,0 +1,77 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/sudarshana133/video-engine/internal/middleware"
+	"github.com/sudarshana133/video-engine/internal/service"
+	"github.com/sudarshana133/video-engine/internal/types"
+	"github.com/sudarshana133/video-engine/internal/utils/response"
+)
+
+type VideoHandler struct {
+	videoService service.VideoService
+}
+
+func NewVideoHandler(videoService service.VideoService) *VideoHandler {
+	return &VideoHandler{
+		videoService: videoService,
+	}
+}
+
+func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middleware.AuthMiddleware) {
+	mux.HandleFunc("GET /v1/genres", vh.GetGenres)
+
+	// protected routes
+	mux.HandleFunc("POST /v1/genres", authMiddleware.RequireAuthFunc(vh.CreateGenre))
+}
+
+func (vh *VideoHandler) GetGenres(w http.ResponseWriter, r *http.Request) {
+	genres, err := vh.videoService.GetGenres(r.Context())
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	if len(genres) == 0 {
+		response.WriteJson(w, http.StatusOK, []string{})
+		return
+	}
+
+	response.WriteJson(w, http.StatusOK, genres)
+}
+
+func (vh *VideoHandler) CreateGenre(w http.ResponseWriter, r *http.Request) {
+	var newGenre types.CreateGenre
+
+	err := json.NewDecoder(r.Body).Decode(&newGenre)
+
+	if errors.Is(err, io.EOF) {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+		return
+	}
+
+	if err != nil {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+		return
+	}
+
+	if err := validator.New().Struct(newGenre); err != nil {
+		validationErrs := err.(validator.ValidationErrors)
+		response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validationErrs))
+		return
+	}
+	genre, err := vh.videoService.CreateGenre(r.Context(), &newGenre)
+
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusCreated, genre)
+}

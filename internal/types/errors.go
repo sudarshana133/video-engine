@@ -7,3 +7,8 @@ var (
 	ErrDuplicateUsername  = errors.New("username is already taken")
 	ErrInvalidCredentials = errors.New("invalid identifier or password")
 )
+
+var (
+	ErrDuplicateSlug = errors.New("slug already exists")
+	ErrDuplicateName = errors.New("name already exists")
+)

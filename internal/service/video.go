@@ -1,0 +1,36 @@
+package service
+
+import (
+	"context"
+
+	"github.com/sudarshana133/video-engine/internal/repository"
+	"github.com/sudarshana133/video-engine/internal/types"
+)
+
+type VideoService struct {
+	videoRepo repository.VideoRepository
+}
+
+func NewVideoService(videoRepo repository.VideoRepository) *VideoService {
+	return &VideoService{
+		videoRepo: videoRepo,
+	}
+}
+
+func (vs *VideoService) GetGenres(ctx context.Context) ([]*types.Genre, error) {
+	genres, err := vs.videoRepo.GetGenres(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return genres, nil
+}
+
+func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateGenre) (*types.Genre, error) {
+	genre, err := vs.videoRepo.CreateGenre(ctx, newGenre)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return genre, nil
+}

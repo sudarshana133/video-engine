@@ -11,3 +11,8 @@ type UserRepository interface {
 	GetUserByEmailOrUsername(ctx context.Context, identifier string) (*types.User, error)
 	GetUserById(ctx context.Context, id string) (*types.UserReponse, error)
 }
+
+type VideoRepository interface {
+	GetGenres(ctx context.Context) ([]*types.Genre, error)
+	CreateGenre(ctx context.Context, newGenre *types.CreateGenre) (*types.Genre, error)
+}
