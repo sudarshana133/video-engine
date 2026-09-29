@@ -36,10 +36,7 @@ func main() {
 	authMiddleware := middleware.NewAuthMiddleware(cfg.JwtSecret)
 
 	mux.HandleFunc("GET /health", handlers.Health)
-	mux.HandleFunc("POST /v1/auth/register", authHandler.Register)
-	mux.HandleFunc("POST /v1/auth/login", authHandler.Login)
-
-	mux.HandleFunc("GET /v1/auth/me", authMiddleware.RequireAuthFunc(authHandler.GetMe))
+	authHandler.RegisterRoutes(mux, authMiddleware)
 
 	port := cfg.PORT
 	fmt.Println("Server running on port " + port)

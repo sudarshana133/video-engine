@@ -24,6 +24,13 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 	}
 }
 
+func (ah *AuthHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middleware.AuthMiddleware) {
+	mux.HandleFunc("POST /v1/auth/register", ah.Register)
+	mux.HandleFunc("POST /v1/auth/login", ah.Login)
+
+	mux.HandleFunc("GET /v1/auth/me", authMiddleware.RequireAuthFunc(ah.GetMe))
+}
+
 func (ah *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var user types.User
 
