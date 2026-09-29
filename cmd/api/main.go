@@ -13,6 +13,7 @@ import (
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/handlers"
+	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/repository/postgres"
 	"github.com/sudarshana133/video-engine/internal/service"
 )
@@ -32,10 +33,13 @@ func main() {
 	authService := service.NewAuthService(userRepo, cfg.JwtSecret)
 
 	authHandler := handlers.NewAuthHandler(authService)
+	authMiddleware := middleware.NewAuthMiddleware(cfg.JwtSecret)
 
-	mux.HandleFunc("/health", handlers.Health)
+	mux.HandleFunc("GET /health", handlers.Health)
 	mux.HandleFunc("POST /v1/auth/register", authHandler.Register)
 	mux.HandleFunc("POST /v1/auth/login", authHandler.Login)
+
+	mux.HandleFunc("GET /v1/auth/me", authMiddleware.RequireAuthFunc(authHandler.GetMe))
 
 	port := cfg.PORT
 	fmt.Println("Server running on port " + port)

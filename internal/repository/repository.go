@@ -9,4 +9,5 @@ import (
 type UserRepository interface {
 	CreateUser(ctx context.Context, user *types.User) error
 	GetUserByEmailOrUsername(ctx context.Context, identifier string) (*types.User, error)
+	GetUserById(ctx context.Context, id string) (*types.UserReponse, error)
 }

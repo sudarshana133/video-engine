@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/go-playground/validator/v10"
+	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/service"
 	"github.com/sudarshana133/video-engine/internal/types"
 	"github.com/sudarshana133/video-engine/internal/utils/response"
@@ -92,4 +93,18 @@ func (ah *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response.WriteJson(w, http.StatusOK, map[string]string{
 		"accessToken": token,
 	})
+}
+
+func (ah *AuthHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	id, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		response.WriteJson(w, http.StatusUnauthorized, response.GeneralError(fmt.Errorf("unauthorized")))
+		return
+	}
+	user, err := ah.authService.GetUser(r.Context(), id)
+	if err != nil {
+		response.WriteJson(w, http.StatusNotFound, response.GeneralError(err))
+		return
+	}
+	response.WriteJson(w, http.StatusOK, user)
 }

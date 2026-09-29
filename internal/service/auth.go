@@ -65,3 +65,11 @@ func (s *AuthService) LoginUser(ctx context.Context, loginReq *types.LoginReques
 	}
 	return tokenString, nil
 }
+
+func (s *AuthService) GetUser(ctx context.Context, id string) (*types.UserReponse, error) {
+	user, err := s.userRepo.GetUserById(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return user, nil
+}

@@ -57,3 +57,17 @@ func (userRepo *UserRepository) GetUserByEmailOrUsername(ctx context.Context, id
 	}
 	return &user, nil
 }
+
+func (userRepo *UserRepository) GetUserById(ctx context.Context, id string) (*types.UserReponse, error) {
+	var user types.UserReponse
+
+	query := `
+		SELECT id, username, email, created_at, updated_at FROM users
+		WHERE id=$1
+	`
+	err := userRepo.db.QueryRowContext(ctx, query, id).Scan(&user.Id, &user.Username, &user.Email, &user.CreatedAt, &user.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
