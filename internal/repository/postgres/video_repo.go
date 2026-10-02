@@ -180,3 +180,51 @@ func (vh *VideoRepository) GetVideos(ctx context.Context) ([]*types.VideoRespons
 
 	return videos, nil
 }
+
+func (vh *VideoRepository) GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error) {
+	query := `
+		SELECT v.id, v.title, v.description, v.release_year, v.duration_seconds, v.video_type, v.status, v.thumbnail_url, v.created_at, v.updated_at,
+		COALESCE(
+			JSON_AGG(
+				json_build_object(
+					'id', g.id,
+					'name', g.name,
+					'slug', g.slug,
+					'created_at', g.created_at AT TIME ZONE 'UTC',
+					'updated_at', g.updated_at AT TIME ZONE 'UTC'
+				)
+			) FILTER (WHERE g.id IS NOT NULL),
+			'[]'
+		) as genres
+		FROM videos v
+		LEFT JOIN video_genres vg ON v.id = vg.video_id
+		LEFT JOIN genres g ON vg.genre_id = g.id
+		WHERE v.id = $1
+		GROUP BY v.id
+	`
+
+	rows := vh.db.QueryRowContext(ctx, query, id)
+
+	var video types.VideoResponse
+
+	var genresJSON []byte
+
+	if err := rows.Scan(&video.ID, &video.Title, &video.Description, &video.ReleaseYear, &video.DurationSeconds, &video.VideoType, &video.Status, &video.ThumbnailUrl, &video.CreatedAt, &video.UpdatedAt, &genresJSON); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, types.ErrVideoNotFound
+		}
+		return nil, err
+	}
+
+	if len(genresJSON) > 0 {
+		if err := json.Unmarshal(genresJSON, &video.Genres); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return &video, nil
+}

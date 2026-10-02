@@ -16,3 +16,7 @@ var (
 var (
 	ErrInvalidGenre = errors.New("invalid genre")
 )
+
+var (
+	ErrVideoNotFound = errors.New("video not found")
+)

@@ -52,3 +52,11 @@ func (vs *VideoService) GetVideos(ctx context.Context) ([]*types.VideoResponse, 
 	}
 	return videos, nil
 }
+
+func (vs *VideoService) GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error) {
+	video, err := vs.videoRepo.GetVideoByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return video, nil
+}
