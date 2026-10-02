@@ -1,0 +1,70 @@
+package s3
+
+import (
+	"context"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	cfgPkg "github.com/sudarshana133/video-engine/internal/config"
+)
+
+type StorageRepository struct {
+	client          *s3.Client
+	presignedClient *s3.PresignClient
+	bucketName      string
+}
+
+func NewStorageRepository(client *s3.Client, bucketName string) *StorageRepository {
+	return &StorageRepository{
+		client:          client,
+		presignedClient: s3.NewPresignClient(client),
+		bucketName:      bucketName,
+	}
+}
+
+func NewS3Client(ctx context.Context, awsCfg cfgPkg.AwsConfig) (*s3.Client, error) {
+	sdkConfig, err := config.LoadDefaultConfig(ctx,
+		config.WithRegion(awsCfg.DefaultRegion),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
+			awsCfg.AccessKey,
+			awsCfg.SecretKey,
+			"",
+		)),
+	)
+	if err != nil {
+		return nil, err
+	}
+	client := s3.NewFromConfig(sdkConfig, func(o *s3.Options) {
+		o.BaseEndpoint = aws.String(awsCfg.Endpoint)
+		o.UsePathStyle = true
+	})
+	return client, nil
+}
+
+// Returns (pre-signed-url, error)
+func (r *StorageRepository) GetPreSignedUrl(ctx context.Context, key string, contentType string, expirty time.Duration) (string, error) {
+	input := &s3.PutObjectInput{
+		Bucket:      aws.String(r.bucketName),
+		Key:         aws.String(key),
+		ContentType: aws.String(contentType),
+	}
+	req, err := r.presignedClient.PresignPutObject(ctx, input)
+	if err != nil {
+		return "", err
+	}
+	return req.URL, nil
+}
+
+func (r *StorageRepository) CheckObjectExists(ctx context.Context, key string) (bool, int64, error) {
+	head, err := r.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(r.bucketName),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return false, 0, err
+	}
+	return true, *head.ContentLength, nil
+}

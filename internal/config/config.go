@@ -6,11 +6,20 @@ import (
 	"github.com/joho/godotenv"
 )
 
+type AwsConfig struct {
+	Endpoint      string
+	AccessKey     string
+	SecretKey     string
+	DefaultRegion string
+	Bucket        string
+}
+
 type Config struct {
 	PORT      string
 	Env       string
 	DbUrl     string
 	JwtSecret string
+	Aws       AwsConfig
 }
 
 func MustLoad() Config {
@@ -36,10 +45,42 @@ func MustLoad() Config {
 		panic("JWT_SECRET is required")
 	}
 
+	awsEndpoint := os.Getenv("AWS_ENDPOINT_URL")
+	if awsEndpoint == "" {
+		panic("AWS_ENDPOINT_URL is required")
+	}
+
+	awsAccessKey := os.Getenv("AWS_ACCESS_KEY_ID")
+	if awsAccessKey == "" {
+		panic("AWS_ACCESS_KEY_ID is required")
+	}
+
+	awsSecretKey := os.Getenv("AWS_SECRET_ACCESS_KEY")
+	if awsSecretKey == "" {
+		panic("AWS_SECRET_ACCESS_KEY is required")
+	}
+
+	awsDefaultRegion := os.Getenv("AWS_DEFAULT_REGION")
+	if awsDefaultRegion == "" {
+		awsDefaultRegion = "us-east-1"
+	}
+
+	awsBucket := os.Getenv("AWS_BUCKET")
+	if awsBucket == "" {
+		panic("AWS_BUCKET is required")
+	}
+
 	return Config{
 		PORT:      port,
 		Env:       env,
 		DbUrl:     dbUrl,
 		JwtSecret: jwtSecret,
+		Aws: AwsConfig{
+			Endpoint:      awsEndpoint,
+			AccessKey:     awsAccessKey,
+			SecretKey:     awsSecretKey,
+			DefaultRegion: awsDefaultRegion,
+			Bucket:        awsBucket,
+		},
 	}
 }

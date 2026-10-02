@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/sudarshana133/video-engine/internal/types"
@@ -227,4 +228,42 @@ func (vh *VideoRepository) GetVideoByID(ctx context.Context, id string) (*types.
 	}
 
 	return &video, nil
+}
+
+func (vh *VideoRepository) GetUploadUrl(ctx context.Context, videoId string) (string, error) {
+	query := `
+		SELECT id, status
+		FROM videos
+		WHERE id = $1
+	`
+
+	var id string
+	var videoStatus string
+	err := vh.db.QueryRowContext(ctx, query, videoId).Scan(&id, &videoStatus)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", types.ErrVideoNotFound
+		}
+		return "", err
+	}
+	if videoStatus == "published" {
+		return "", types.ErrVideoAlreadyPublished
+	}
+	path := fmt.Sprintf("%s", id)
+
+	return path, nil
+}
+
+func (vh *VideoRepository) UpdateVideoStatus(ctx context.Context, videoID string, raw_file_key string, file_size int64) error {
+	query := `
+		UPDATE videos
+		SET status = 'uploaded', raw_file_key = $2, file_size_bytes = $3
+		WHERE id = $1
+		`
+
+	_, err := vh.db.ExecContext(ctx, query, videoID, raw_file_key, file_size)
+	if err != nil {
+		return err
+	}
+	return nil
 }

@@ -18,4 +18,6 @@ type VideoRepository interface {
 	CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error)
 	GetVideos(ctx context.Context) ([]*types.VideoResponse, error)
 	GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error)
+	GetUploadUrl(ctx context.Context, videoId string) (string, error)
+	UpdateVideoStatus(ctx context.Context, videoID string, raw_file_key string, file_size int64) error
 }

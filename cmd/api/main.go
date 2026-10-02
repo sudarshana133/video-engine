@@ -16,6 +16,7 @@ import (
 	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/repository/postgres"
 	"github.com/sudarshana133/video-engine/internal/service"
+	"github.com/sudarshana133/video-engine/internal/storage/s3"
 )
 
 func main() {
@@ -26,7 +27,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("main.db.connect: %v", err)
 	}
+	s3Client, err := s3.NewS3Client(context.Background(), cfg.Aws)
+	if err != nil {
+		log.Fatalf("Failed to create s3 client: %v", err)
+	}
+	storageRepo := s3.NewStorageRepository(s3Client, cfg.Aws.Bucket)
+
+	fmt.Println("Storage repo created")
 	fmt.Println("DB connected")
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handlers.Health)
 
@@ -41,7 +50,7 @@ func main() {
 
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
-	videoService := service.NewVideoService(videoRepo)
+	videoService := service.NewVideoService(videoRepo, storageRepo)
 	videoHandler := handlers.NewVideoHandler(*videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 

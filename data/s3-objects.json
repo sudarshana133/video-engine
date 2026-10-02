@@ -1,0 +1,36 @@
+{
+  "000000000000/videos/e79bdee6-bc7e-4d21-a1c5-0479098350ba" : {
+    "bucketName" : "videos",
+    "key" : "e79bdee6-bc7e-4d21-a1c5-0479098350ba",
+    "metadata" : { },
+    "contentType" : "multipart/form-data; boundary=--------------------------514963260010935767839030",
+    "contentEncoding" : null,
+    "contentDisposition" : null,
+    "cacheControl" : "no-cache",
+    "serverSideEncryption" : null,
+    "sseKmsKeyId" : null,
+    "sseCustomerAlgorithm" : null,
+    "sseCustomerKeyMd5" : null,
+    "size" : 332531,
+    "lastModified" : "2026-10-02T14:38:17.766Z",
+    "storageClass" : "STANDARD",
+    "checksum" : {
+      "checksumCRC32" : null,
+      "checksumCRC32C" : null,
+      "checksumCRC64NVME" : "WoOGoP93gP4=",
+      "checksumSHA1" : null,
+      "checksumSHA256" : null,
+      "checksumType" : "FULL_OBJECT"
+    },
+    "parts" : [ ],
+    "versionId" : null,
+    "deleteMarker" : false,
+    "tags" : { },
+    "objectLockMode" : null,
+    "retainUntilDate" : null,
+    "legalHoldStatus" : null,
+    "acl" : null,
+    "latest" : true,
+    "etag" : "\"3b134ff05c5bedb7c903e45455155a63\""
+  }
+}

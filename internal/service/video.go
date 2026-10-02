@@ -2,18 +2,23 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/sudarshana133/video-engine/internal/repository"
+	"github.com/sudarshana133/video-engine/internal/storage/s3"
 	"github.com/sudarshana133/video-engine/internal/types"
 )
 
 type VideoService struct {
 	videoRepo repository.VideoRepository
+	storage   *s3.StorageRepository
 }
 
-func NewVideoService(videoRepo repository.VideoRepository) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, storage *s3.StorageRepository) *VideoService {
 	return &VideoService{
 		videoRepo: videoRepo,
+		storage:   storage,
 	}
 }
 
@@ -59,4 +64,33 @@ func (vs *VideoService) GetVideoByID(ctx context.Context, id string) (*types.Vid
 		return nil, err
 	}
 	return video, nil
+}
+
+func (vs *VideoService) GetUploadUrl(ctx context.Context, videoId string) (string, error) {
+	path, err := vs.videoRepo.GetUploadUrl(ctx, videoId)
+
+	url, err := vs.storage.GetPreSignedUrl(ctx, path, "video/mp4", time.Hour)
+	if err != nil {
+		return "", err
+	}
+	return url, nil
+}
+
+func (vs *VideoService) UpdateVideoStatus(ctx context.Context, videoId string) error {
+	key := fmt.Sprintf("%s", videoId)
+	exists, size, err := vs.storage.CheckObjectExists(ctx, key)
+
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("video not found")
+	}
+	err = vs.videoRepo.UpdateVideoStatus(ctx, videoId, key, size)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

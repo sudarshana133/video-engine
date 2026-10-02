@@ -20,3 +20,7 @@ var (
 var (
 	ErrVideoNotFound = errors.New("video not found")
 )
+
+var (
+	ErrVideoAlreadyPublished = errors.New("video already published")
+)
