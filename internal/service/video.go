@@ -69,7 +69,12 @@ func (vs *VideoService) GetVideoByID(ctx context.Context, id string) (*types.Vid
 func (vs *VideoService) GetUploadUrl(ctx context.Context, videoId string) (string, error) {
 	path, err := vs.videoRepo.GetUploadUrl(ctx, videoId)
 
+	if err != nil {
+		return "", err
+	}
+
 	url, err := vs.storage.GetPreSignedUrl(ctx, path, "video/mp4", time.Hour)
+
 	if err != nil {
 		return "", err
 	}

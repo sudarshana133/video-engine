@@ -45,13 +45,13 @@ func NewS3Client(ctx context.Context, awsCfg cfgPkg.AwsConfig) (*s3.Client, erro
 }
 
 // Returns (pre-signed-url, error)
-func (r *StorageRepository) GetPreSignedUrl(ctx context.Context, key string, contentType string, expirty time.Duration) (string, error) {
+func (r *StorageRepository) GetPreSignedUrl(ctx context.Context, key string, contentType string, expiry time.Duration) (string, error) {
 	input := &s3.PutObjectInput{
 		Bucket:      aws.String(r.bucketName),
 		Key:         aws.String(key),
 		ContentType: aws.String(contentType),
 	}
-	req, err := r.presignedClient.PresignPutObject(ctx, input)
+	req, err := r.presignedClient.PresignPutObject(ctx, input, s3.WithPresignExpires(expiry))
 	if err != nil {
 		return "", err
 	}
