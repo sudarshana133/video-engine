@@ -73,3 +73,53 @@ func (vh *VideoRepository) CreateGenre(ctx context.Context, newGenre *types.Crea
 
 	return &genre, nil
 }
+
+func (vh *VideoRepository) CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error) {
+	// Start db transaction
+	tx, err := vh.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	// Insert into Videos Table
+	videoQuery := `
+		INSERT INTO videos (title, description, release_year, duration_seconds, video_type, status, thumbnail_url)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, title, description, release_year, duration_seconds, video_type, status, thumbnail_url, created_at, updated_at
+	`
+
+	var video types.VideoResponse
+
+	err = tx.QueryRowContext(ctx, videoQuery, &newVideo.Title, &newVideo.Description, &newVideo.ReleaseYear, &newVideo.DurationSeconds, &newVideo.VideoType, &newVideo.Status, &newVideo.ThumbnailUrl).Scan(&video.ID, &video.Title, &video.Description, &video.ReleaseYear, &video.DurationSeconds, &video.VideoType, &video.Status, &video.ThumbnailUrl, &video.CreatedAt, &video.UpdatedAt)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// Create entry in video_genres
+	genreQuery := `
+		INSERT INTO video_genres (video_id,genre_id)
+		VALUES ($1, $2)
+		`
+
+	for _, genreId := range newVideo.Genre_IDs {
+		_, err := tx.ExecContext(ctx, genreQuery, video.ID, genreId)
+
+		if err != nil {
+			var pgErr *pgconn.PgError
+
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return nil, types.ErrInvalidGenre
+			}
+			return nil, err
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+
+	return &video, nil
+}

@@ -41,3 +41,27 @@ type CreateGenre struct {
 	Name string `json:"name" validate:"required"`
 	Slug string `json:"slug" validate:"required"`
 }
+
+type CreateVideoRequest struct {
+	Title           string    `json:"title" validate:"required"`
+	Description     string    `json:"description" validate:"required"`
+	ReleaseYear     int       `json:"release_year" validate:"required"`
+	DurationSeconds int       `json:"duration_seconds" validate:"required"`
+	VideoType       VideoType `json:"video_type" validate:"required"`
+	Status          Status    `json:"status" validate:"required"`
+	ThumbnailUrl    string    `json:"thumbnail_url" validate:"required"`
+	Genre_IDs       []string  `json:"genre_ids" validate:"required"`
+}
+
+type VideoResponse struct {
+	ID              string    `json:"id"`
+	Title           string    `json:"title"`
+	Description     string    `json:"description"`
+	ReleaseYear     int       `json:"release_year"`
+	DurationSeconds int       `json:"duration_seconds"`
+	VideoType       VideoType `json:"video_type"`
+	Status          Status    `json:"status"`
+	ThumbnailUrl    string    `json:"thumbnail_url"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}

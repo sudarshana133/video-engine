@@ -34,3 +34,13 @@ func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateG
 
 	return genre, nil
 }
+
+func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error) {
+	video, err := vs.videoRepo.CreateVideo(ctx, newVideo)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return video, nil
+}

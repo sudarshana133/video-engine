@@ -29,6 +29,7 @@ func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middl
 
 	// protected routes
 	mux.HandleFunc("POST /v1/genres", authMiddleware.RequireAuthFunc(vh.CreateGenre))
+	mux.HandleFunc("POST /v1/videos", authMiddleware.RequireAuthFunc(vh.CreateVideo))
 }
 
 func (vh *VideoHandler) GetGenres(w http.ResponseWriter, r *http.Request) {
@@ -74,4 +75,35 @@ func (vh *VideoHandler) CreateGenre(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.WriteJson(w, http.StatusCreated, genre)
+}
+
+func (vh *VideoHandler) CreateVideo(w http.ResponseWriter, r *http.Request) {
+	var newVideo types.CreateVideoRequest
+
+	err := json.NewDecoder(r.Body).Decode(&newVideo)
+
+	if errors.Is(err, io.EOF) {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+		return
+	}
+
+	if err != nil {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+		return
+	}
+
+	if err := validator.New().Struct(newVideo); err != nil {
+		validationErrs := err.(validator.ValidationErrors)
+		response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validationErrs))
+		return
+	}
+
+	video, err := vh.videoService.CreateVideo(r.Context(), &newVideo)
+
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusCreated, video)
 }

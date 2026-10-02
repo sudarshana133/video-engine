@@ -12,3 +12,7 @@ var (
 	ErrDuplicateSlug = errors.New("slug already exists")
 	ErrDuplicateName = errors.New("name already exists")
 )
+
+var (
+	ErrInvalidGenre = errors.New("invalid genre")
+)

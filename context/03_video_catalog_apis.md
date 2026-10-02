@@ -206,3 +206,4 @@ Start with standard `LIMIT` and `OFFSET`. As outlined in [`idea.md`](file:///Use
 
 - [x] 1. GET /v1/genres (Public)
 - [x] 2. POST /v1/genres (Protected)
+- [x] 3. POST /v1/videos (Protected)
