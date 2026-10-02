@@ -44,3 +44,11 @@ func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateV
 
 	return video, nil
 }
+
+func (vs *VideoService) GetVideos(ctx context.Context) ([]*types.VideoResponse, error) {
+	videos, err := vs.videoRepo.GetVideos(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return videos, nil
+}

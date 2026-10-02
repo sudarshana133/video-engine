@@ -26,6 +26,7 @@ func NewVideoHandler(videoService service.VideoService) *VideoHandler {
 
 func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middleware.AuthMiddleware) {
 	mux.HandleFunc("GET /v1/genres", vh.GetGenres)
+	mux.HandleFunc("GET /v1/videos", vh.GetVideos)
 
 	// protected routes
 	mux.HandleFunc("POST /v1/genres", authMiddleware.RequireAuthFunc(vh.CreateGenre))
@@ -106,4 +107,13 @@ func (vh *VideoHandler) CreateVideo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.WriteJson(w, http.StatusCreated, video)
+}
+
+func (vh *VideoHandler) GetVideos(w http.ResponseWriter, r *http.Request) {
+	videos, err := vh.videoService.GetVideos(r.Context())
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+	response.WriteJson(w, http.StatusOK, videos)
 }

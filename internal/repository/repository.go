@@ -16,4 +16,5 @@ type VideoRepository interface {
 	GetGenres(ctx context.Context) ([]*types.Genre, error)
 	CreateGenre(ctx context.Context, newGenre *types.CreateGenre) (*types.Genre, error)
 	CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error)
+	GetVideos(ctx context.Context) ([]*types.VideoResponse, error)
 }
