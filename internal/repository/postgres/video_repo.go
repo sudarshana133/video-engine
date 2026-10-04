@@ -255,15 +255,46 @@ func (vh *VideoRepository) GetUploadUrl(ctx context.Context, videoId string) (st
 }
 
 func (vh *VideoRepository) UpdateVideoStatus(ctx context.Context, videoID string, raw_file_key string, file_size int64) error {
+	check_video_status := `
+		SELECT status
+		FROM videos
+		WHERE id = $1
+		`
+	var videoStatus string
+
+	err := vh.db.QueryRowContext(ctx, check_video_status, videoID).Scan(&videoStatus)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return types.ErrVideoNotFound
+		}
+		return err
+	}
+
+	if videoStatus == "published" {
+		return types.ErrVideoAlreadyPublished
+	}
+
 	query := `
 		UPDATE videos
-		SET status = 'uploaded', raw_file_key = $2, file_size_bytes = $3
+		SET status = 'queued', raw_file_key = $2, file_size_bytes = $3
 		WHERE id = $1
 		`
 
-	_, err := vh.db.ExecContext(ctx, query, videoID, raw_file_key, file_size)
+	_, err = vh.db.ExecContext(ctx, query, videoID, raw_file_key, file_size)
 	if err != nil {
 		return err
 	}
 	return nil
+}
+
+func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string) error {
+	query := `
+		UPDATE videos
+		SET status = 'published', duration_seconds = $2, thumbnail_url = $3
+		WHERE id = $1
+		`
+
+	_, err := vh.db.ExecContext(ctx, query, videoId, durationSeconds, thumbnailUrl)
+	return err
 }

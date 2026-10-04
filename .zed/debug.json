@@ -9,4 +9,11 @@
     "program": "./cmd/api",
     "request": "launch",
   },
+  {
+    "mode": "debug",
+    "label": "Run worker",
+    "adapter": "Delve",
+    "program": "./cmd/worker",
+    "request": "launch",
+  },
 ]

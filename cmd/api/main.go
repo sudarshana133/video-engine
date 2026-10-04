@@ -14,6 +14,7 @@ import (
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/handlers"
 	"github.com/sudarshana133/video-engine/internal/middleware"
+	"github.com/sudarshana133/video-engine/internal/queue/sqs"
 	"github.com/sudarshana133/video-engine/internal/repository/postgres"
 	"github.com/sudarshana133/video-engine/internal/service"
 	"github.com/sudarshana133/video-engine/internal/storage/s3"
@@ -33,7 +34,19 @@ func main() {
 	}
 	storageRepo := s3.NewStorageRepository(s3Client, cfg.Aws.Bucket)
 
-	fmt.Println("Storage repo created")
+	sqsClient, err := sqs.NewSQSClient(context.Background())
+	if err != nil {
+		log.Fatalf("Failed to create sqs client: %v", err)
+	}
+	sqsQueue := sqs.NewSQSQueue(sqsClient, cfg.Aws.QueueUrl)
+
+	// Create the queue
+	if err := sqsQueue.CreateQueue(context.Background(), cfg.Aws.QueueUrl); err != nil {
+		log.Fatalf("Failed to create queue: %v", err)
+	}
+
+	fmt.Println("Storage created")
+	fmt.Println("Queue created")
 	fmt.Println("DB connected")
 
 	mux := http.NewServeMux()
@@ -50,7 +63,7 @@ func main() {
 
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
-	videoService := service.NewVideoService(videoRepo, storageRepo)
+	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue)
 	videoHandler := handlers.NewVideoHandler(*videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 

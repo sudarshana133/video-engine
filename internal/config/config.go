@@ -12,6 +12,7 @@ type AwsConfig struct {
 	SecretKey     string
 	DefaultRegion string
 	Bucket        string
+	QueueUrl      string
 }
 
 type Config struct {
@@ -70,6 +71,11 @@ func MustLoad() Config {
 		panic("AWS_BUCKET is required")
 	}
 
+	awsQueueUrl := os.Getenv("AWS_QUEUE_URL")
+	if awsQueueUrl == "" {
+		panic("AWS_QUEUE_URL is required")
+	}
+
 	return Config{
 		PORT:      port,
 		Env:       env,
@@ -81,6 +87,7 @@ func MustLoad() Config {
 			SecretKey:     awsSecretKey,
 			DefaultRegion: awsDefaultRegion,
 			Bucket:        awsBucket,
+			QueueUrl:      awsQueueUrl,
 		},
 	}
 }

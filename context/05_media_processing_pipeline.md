@@ -1,4 +1,4 @@
-# Step 05: Media Processing Pipeline & HLS Transcoding (FFmpeg)
+# Step 05: Media Processing Pipeline & HLS Transcoding (FFmpeg + FloCI SQS)
 
 ## 1. Overview & Objective
 
@@ -8,7 +8,7 @@ You now have a **production-ready direct media upload service**:
 - Multi-gigabyte videos stream straight to object storage without touching your Go server's RAM or CPU.
 - Uploads are cryptographically authorized and verified with `HeadObject`.
 
-Now we enter **Phase 5— Media Processing Pipeline** from [`idea.md`](file:///Users/sudarshanavsharma/Downloads/coding/video-engine/idea.md#L444-L508).
+Now we enter **Phase 5 — Media Processing Pipeline** and **Phase 10 — Asynchronous Processing** from [`idea.md`](file:///Users/sudarshanavsharma/Downloads/coding/video-engine/idea.md#L444-L535).
 
 ---
 
@@ -27,6 +27,20 @@ We transcode the single raw `.mp4` file into **Adaptive Bitrate (ABR)** streams 
 - The video is cut into tiny **6-second segments** (`segment_000.ts`, `segment_001.ts`, etc.).
 - Multiple resolutions are generated: **360p**, **720p**, and **1080p**.
 - A **`master.m3u8`** playlist directs the video player to dynamically switch resolutions depending on the user's current internet speed.
+
+---
+
+### Why Decouple with FloCI AWS SQS instead of In-Process Goroutines?
+
+Transcoding video with FFmpeg is one of the most CPU- and memory-intensive operations in computing:
+
+| Concern                       | In-Process Goroutine (Anti-Pattern)                                                                                     | FloCI SQS + Dedicated Worker (Production-Grade)                                                                                                                       |
+| :---------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **API Server Health**         | FFmpeg easily consumes 100% of all CPU cores. HTTP requests stall, health checks fail, and user API calls time out.     | The API server handles fast control-plane requests and stays light. Heavy transcoding runs on dedicated worker processes.                                             |
+| **Fault Tolerance & Crashes** | If the API process restarts or crashes during a deployment, all in-progress goroutines are terminated and lost forever. | Jobs stay durable in FloCI SQS. Visibility timeouts ensure that if a worker crashes, another worker will retry the job. Dead-letter queues (DLQ) catch poisoned jobs. |
+| **Scalability**               | You cannot scale the API and transcoder independently.                                                                  | You can run 2 API servers and scale up 5, 10, or 20 transcode workers horizontally based on queue depth.                                                              |
+
+FloCI natively provides **AWS SQS** on port `4566`, so we can build a genuine production-grade message-driven architecture without needing external cloud accounts.
 
 ---
 
@@ -59,40 +73,45 @@ videos (Bucket)
 
 ---
 
-## 3. End-to-End Media Processing Flow
+## 3. End-to-End Asynchronous Media Processing Flow
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Client
-    participant API as Go API<br/>(internal/service)
-    participant Worker as Media Processor<br/>(internal/media)
-    participant FloCI as FloCI S3<br/>(Object Storage)
+    participant API as Go API<br/>(cmd/api)
+    participant FloCI_SQS as FloCI SQS<br/>(Message Queue)
+    participant Worker as Transcode Worker<br/>(cmd/worker)
+    participant FloCI_S3 as FloCI S3<br/>(Object Storage)
     participant DB as PostgreSQL<br/>(Database)
 
     Client->>API: POST /v1/videos/{id}/upload-complete
     activate API
-    API->>FloCI: HeadObject(raw_key)
-    FloCI-->>API: 200 OK (File Exists)
-    API->>DB: UPDATE videos SET status = 'processing'
-    API-->>Client: 200 OK {"message": "upload confirmed, processing started"}
+    API->>FloCI_S3: HeadObject(raw/{video_id}.mp4)
+    FloCI_S3-->>API: 200 OK (File Exists)
+    API->>DB: UPDATE videos SET status = 'queued'
+    API->>FloCI_SQS: SendMessage({video_id, raw_key})
+    API-->>Client: 202 Accepted {"status": "queued", "message": "upload confirmed, processing queued"}
     deactivate API
 
-    Note over Worker,FloCI: Processing starts (initially in-process goroutine)
+    Note over Worker,FloCI_SQS: Dedicated worker constantly polls SQS
     activate Worker
-    Worker->>DB: UPDATE status = 'processing'
-    Worker->>FloCI: Download raw/{video_id}.mp4 to temp directory
-    FloCI-->>Worker: Raw MP4 bytes
+    Worker->>FloCI_SQS: ReceiveMessage()
+    FloCI_SQS-->>Worker: Job payload {video_id, raw_key}
+    Worker->>DB: UPDATE videos SET status = 'processing'
+    Worker->>FloCI_S3: Download raw/{video_id}.mp4 to temp directory
+    FloCI_S3-->>Worker: Raw MP4 bytes
 
     Worker->>Worker: 1. ffprobe: extract duration, resolution, codecs
     Worker->>Worker: 2. ffmpeg: generate thumbnail at 00:00:05
     Worker->>Worker: 3. ffmpeg: transcode & segment into 360p, 720p, 1080p HLS
     Worker->>Worker: 4. Generate master.m3u8 manifest
 
-    Worker->>FloCI: Upload all HLS files & thumbnails to hls/{video_id}/...
-    FloCI-->>Worker: Uploads complete
+    Worker->>FloCI_S3: Upload all HLS files & thumbnails to hls/{video_id}/...
+    FloCI_S3-->>Worker: Uploads complete
 
     Worker->>DB: UPDATE videos SET status = 'published', duration_seconds = D, thumbnail_url = T
+    Worker->>FloCI_SQS: DeleteMessage(receipt_handle)
     Worker->>Worker: Cleanup local temp directory (os.RemoveAll)
     deactivate Worker
 ```
@@ -134,28 +153,50 @@ ffprobe -version
 ## 6. Target Directory & File Plan
 
 ```text
+cmd/
+├── api/
+│   └── main.go             # API entrypoint (producer: sends transcode jobs to SQS)
+└── worker/
+    └── main.go             # Dedicated worker entrypoint (consumer: pulls from SQS and transcodes)
+
 internal/
 ├── media/
 │   ├── ffmpeg.go           # Executes ffmpeg commands via exec.CommandContext
 │   ├── probe.go            # Uses ffprobe to read metadata (duration, width, height)
 │   └── hls.go              # Transcoding profiles (360p, 720p, 1080p) & manifest builder
+├── queue/
+│   ├── queue.go            # Queue interface (Producer & Consumer contracts)
+│   └── sqs/
+│       └── sqs.go          # AWS SQS implementation targeting FloCI (:4566)
 ├── storage/
-│   └── storage.go          # Add DownloadObject & UploadDirectory helpers to StorageService
+│   ├── storage.go          # Storage interface
+│   └── s3/
+│       └── s3.go           # Add DownloadObject & UploadDirectory helpers
 └── service/
-    └── media.go            # Orchestrates: Download -> Probe -> Transcode -> Upload -> DB Update
+    ├── media.go            # Media processing orchestrator: Download -> Probe -> Transcode -> Upload -> DB Update
+    └── video.go            # Updated upload-complete: HeadObject -> Queue in SQS -> Return 202
 ```
 
 ---
 
 ## 7. Developer Implementation Checklist
 
-1. [ ] Install `ffmpeg` via Homebrew (`brew install ffmpeg`).
-2. [ ] Add `DownloadObject(ctx, key, localPath)` to `StorageRepository` in `internal/storage/s3/s3.go`.
-3. [ ] Add `UploadDirectory(ctx, localDir, s3Prefix)` to `StorageRepository` to recursively upload the generated HLS files to FloCI.
-4. [ ] Build `ffprobe` wrapper in `internal/media/probe.go` to extract video duration.
-5. [ ] Build `ffmpeg` HLS transcoding command in `internal/media/hls.go`.
-6. [ ] Wire the processor into `POST /v1/videos/{id}/upload-complete` (triggering as a background goroutine for now, before we introduce SQS/Queues in Phase 5).
-7. [ ] Verify HLS playback in browser or VLC!
+1. [x] Install `ffmpeg` & `ffprobe` via Homebrew (`brew install ffmpeg`).
+2. [x] Add `DownloadObject(ctx, key, localPath)` to `StorageRepository` in `internal/storage/s3/s3.go`.
+3. [x] Add `UploadDirectory(ctx, localDir, s3Prefix)` to `StorageRepository` to recursively upload generated HLS files and thumbnails to FloCI S3.
+4. [x] Build the Queue service (`internal/queue/sqs`) with `SendMessage`, `ReceiveMessages`, and `DeleteMessage` connecting to FloCI SQS (`http://localhost:4566`).
+5. [x] Build `ffprobe` wrapper in `internal/media/probe.go` to extract video duration and dimensions.
+6. [x] Build `ffmpeg` HLS transcoding & thumbnail commands in `internal/media/hls.go` and `internal/media/ffmpeg.go`.
+7. [x] Build media transcode orchestrator in `internal/service/media.go`.
+8. [x] Build the standalone worker binary in `cmd/worker/main.go` that loops over FloCI SQS messages and processes transcoding tasks.
+9. [x] Update `POST /v1/videos/{id}/upload-complete` in the API to verify `HeadObject`, set status to `queued`, and enqueue the message into FloCI SQS.
+10. [ ] Verify end-to-end pipeline:
+    - Upload video using presigned URL
+    - Confirm upload via API
+    - Watch worker pick up job from FloCI SQS
+    - Inspect HLS directory structure in FloCI S3
+    - Verify database status transitions (`queued` $\rightarrow$ `processing` $\rightarrow$ `published`)
+    - Test HLS playback in browser / VLC player
 
 ---
 

@@ -2,6 +2,10 @@ package s3
 
 import (
 	"context"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -67,4 +71,79 @@ func (r *StorageRepository) CheckObjectExists(ctx context.Context, key string) (
 		return false, 0, err
 	}
 	return true, *head.ContentLength, nil
+}
+
+func (r *StorageRepository) DownloadObject(ctx context.Context, key string, localPath string) error {
+	obj, err := r.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(r.bucketName),
+		Key:    aws.String(key),
+	})
+
+	if err != nil {
+		return err
+	}
+
+	defer obj.Body.Close()
+
+	if err := os.MkdirAll(filepath.Dir(localPath), 0755); err != nil {
+		return err
+	}
+
+	file, err := os.Create(localPath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	_, err = io.Copy(file, obj.Body)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string, s3Prefix string) error {
+	err := filepath.WalkDir(localDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		relPath, err := filepath.Rel(localDir, path)
+		if err != nil {
+			return err
+		}
+
+		// If s3Prefix is "hls/123" and relPath is "360p/segment_000.ts",
+		// s3Key becomes "hls/123/360p/segment_000.ts"
+		s3Key := filepath.ToSlash(filepath.Join(s3Prefix, relPath))
+
+		contentType := "application/octet-stream"
+		switch filepath.Ext(path) {
+		case ".m3u8":
+			contentType = "application/vnd.apple.mpegurl"
+		case ".ts":
+			contentType = "video/MP2T"
+		case ".jpg", ".jpeg":
+			contentType = "image/jpeg"
+		}
+
+		file, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+
+		_, err = r.client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket:      &r.bucketName,
+			Key:         aws.String(s3Key),
+			Body:        file,
+			ContentType: aws.String(contentType),
+		})
+		return err
+	})
+
+	return err
 }

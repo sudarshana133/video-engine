@@ -5,20 +5,23 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sudarshana133/video-engine/internal/queue"
 	"github.com/sudarshana133/video-engine/internal/repository"
-	"github.com/sudarshana133/video-engine/internal/storage/s3"
+	"github.com/sudarshana133/video-engine/internal/storage"
 	"github.com/sudarshana133/video-engine/internal/types"
 )
 
 type VideoService struct {
 	videoRepo repository.VideoRepository
-	storage   *s3.StorageRepository
+	storage   storage.StorageRepository
+	queue     queue.Queue
 }
 
-func NewVideoService(videoRepo repository.VideoRepository, storage *s3.StorageRepository) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue) *VideoService {
 	return &VideoService{
 		videoRepo: videoRepo,
 		storage:   storage,
+		queue:     queue,
 	}
 }
 
@@ -92,6 +95,12 @@ func (vs *VideoService) UpdateVideoStatus(ctx context.Context, videoId string) e
 		return fmt.Errorf("video not found")
 	}
 	err = vs.videoRepo.UpdateVideoStatus(ctx, videoId, key, size)
+
+	if err != nil {
+		return err
+	}
+	// Send video id to queue
+	err = vs.queue.SendMessage(ctx, videoId)
 
 	if err != nil {
 		return err
