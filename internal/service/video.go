@@ -108,3 +108,12 @@ func (vs *VideoService) UpdateVideoStatus(ctx context.Context, videoId string) e
 
 	return nil
 }
+
+func (vs *VideoService) GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error) {
+	streamInfo, err := vs.videoRepo.GetStreamInfo(ctx, videoId)
+	if err != nil {
+		return nil, err
+	}
+
+	return streamInfo, nil
+}

@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rs/cors"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/handlers"
@@ -49,7 +50,17 @@ func main() {
 	fmt.Println("Queue created")
 	fmt.Println("DB connected")
 
+	c := cors.New(cors.Options{
+		AllowedOrigins:   []string{"*"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization"},
+		AllowCredentials: true,
+	})
+
 	mux := http.NewServeMux()
+
+	handler := c.Handler(mux)
+
 	mux.HandleFunc("GET /health", handlers.Health)
 
 	// Middlewares
@@ -72,7 +83,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:         ":" + port,
-		Handler:      mux,
+		Handler:      handler,
 		ReadTimeout:  time.Second * 10,
 		WriteTimeout: time.Second * 30,
 		IdleTimeout:  time.Second * 60,

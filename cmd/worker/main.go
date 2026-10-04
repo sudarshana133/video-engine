@@ -66,7 +66,9 @@ func main() {
 			log.Printf("processing complete for %s! Duration: %f", videoId, metadata.Duration)
 
 			thumnailUrl := fmt.Sprintf("hls/%s/thumbnail.jpg", videoId)
-			err = videoRepo.UpdateVideoPublished(ctx, videoId, int(metadata.Duration), thumnailUrl)
+			streamUrl := fmt.Sprintf("hls/%s/master.m3u8", videoId)
+
+			err = videoRepo.UpdateVideoPublished(ctx, videoId, int(metadata.Duration), thumnailUrl, streamUrl)
 
 			if err != nil {
 				log.Printf("Failed to update video published: %v", err)

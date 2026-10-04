@@ -22,6 +22,7 @@ type Status string
 const (
 	StatusDraft     Status = "draft"
 	StatusPublished Status = "published"
+	StatusQueued    Status = "queued"
 )
 
 type Video struct {
@@ -65,4 +66,13 @@ type VideoResponse struct {
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 	Genres          []Genre   `json:"genres"`
+}
+
+type StreamResponse struct {
+	ID              string `json:"id"`
+	Title           string `json:"title"`
+	Status          Status `json:"status"`
+	DurationSeconds int    `json:"duration_seconds"`
+	StreamUrl       string `json:"stream_url"`
+	ThumbnailUrl    string `json:"thumbnail_url"`
 }

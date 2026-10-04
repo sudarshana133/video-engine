@@ -288,13 +288,34 @@ func (vh *VideoRepository) UpdateVideoStatus(ctx context.Context, videoID string
 	return nil
 }
 
-func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string) error {
+func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) error {
 	query := `
 		UPDATE videos
-		SET status = 'published', duration_seconds = $2, thumbnail_url = $3
+		SET status = 'published', duration_seconds = $2, thumbnail_url = $3, stream_url = $4
 		WHERE id = $1
 		`
 
-	_, err := vh.db.ExecContext(ctx, query, videoId, durationSeconds, thumbnailUrl)
+	_, err := vh.db.ExecContext(ctx, query, videoId, durationSeconds, thumbnailUrl, streamUrl)
 	return err
+}
+
+func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error) {
+	query := `
+		SELECT id, title, status, duration_seconds, stream_url, thumbnail_url
+		FROM videos
+		WHERE id = $1
+	`
+	var streamInfo types.StreamResponse
+
+	err := vh.db.QueryRowContext(ctx, query, videoId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if streamInfo.Status == types.StatusDraft {
+		return nil, types.ErrVideoNotPublished
+	}
+
+	return &streamInfo, nil
 }

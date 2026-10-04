@@ -57,8 +57,9 @@ sequenceDiagram
     API->>Storage: CheckObjectExists(key)
     Storage->>FloCI: HeadObject(key)
     FloCI-->>Storage: 200 OK (ContentLength, ContentType)
-    API->>DB: UPDATE videos SET status='published', raw_file_key=key, file_size_bytes=size
-    API-->>Client: 200 OK {"message": "video status updated"}
+    API->>DB: UPDATE videos SET status='queued', raw_file_key=key, file_size_bytes=size
+    API->>FloCI: SendMessage(video_id) to FloCI SQS
+    API-->>Client: 202 Accepted {"message": "upload confirmed, processing queued"}
     deactivate API
 ```
 

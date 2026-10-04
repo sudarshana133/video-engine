@@ -20,5 +20,6 @@ type VideoRepository interface {
 	GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error)
 	GetUploadUrl(ctx context.Context, videoId string) (string, error)
 	UpdateVideoStatus(ctx context.Context, videoID string, raw_file_key string, file_size int64) error
-	UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string) error
+	UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) error
+	GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error)
 }

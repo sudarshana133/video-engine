@@ -34,6 +34,7 @@ func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middl
 	mux.HandleFunc("POST /v1/videos", authMiddleware.RequireAuthFunc(vh.CreateVideo))
 	mux.HandleFunc("POST /v1/videos/{id}/upload-url", authMiddleware.RequireAuthFunc(vh.GetUploadUrl))
 	mux.HandleFunc("POST /v1/videos/{id}/upload-complete", authMiddleware.RequireAuthFunc(vh.UploadComplete))
+	mux.HandleFunc("GET /v1/videos/{id}/stream", authMiddleware.RequireAuthFunc(vh.GetStreamInfo))
 }
 
 func (vh *VideoHandler) GetGenres(w http.ResponseWriter, r *http.Request) {
@@ -178,4 +179,21 @@ func (vh *VideoHandler) UploadComplete(w http.ResponseWriter, r *http.Request) {
 	response.WriteJson(w, http.StatusOK, map[string]string{
 		"message": "video status updated",
 	})
+}
+
+func (vh *VideoHandler) GetStreamInfo(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	if id == "" {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("id is required")))
+		return
+	}
+
+	streamInfo, err := vh.videoService.GetStreamInfo(r.Context(), id)
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusOK, streamInfo)
 }

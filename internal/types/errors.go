@@ -23,4 +23,5 @@ var (
 
 var (
 	ErrVideoAlreadyPublished = errors.New("video already published")
+	ErrVideoNotPublished     = errors.New("video not ready yet.")
 )

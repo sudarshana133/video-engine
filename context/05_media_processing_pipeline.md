@@ -190,18 +190,15 @@ internal/
 7. [x] Build media transcode orchestrator in `internal/service/media.go`.
 8. [x] Build the standalone worker binary in `cmd/worker/main.go` that loops over FloCI SQS messages and processes transcoding tasks.
 9. [x] Update `POST /v1/videos/{id}/upload-complete` in the API to verify `HeadObject`, set status to `queued`, and enqueue the message into FloCI SQS.
-10. [ ] Verify end-to-end pipeline:
+10. [x] Verify end-to-end pipeline:
     - Upload video using presigned URL
     - Confirm upload via API
     - Watch worker pick up job from FloCI SQS
     - Inspect HLS directory structure in FloCI S3
-    - Verify database status transitions (`queued` $\rightarrow$ `processing` $\rightarrow$ `published`)
+    - Verify database status transitions (`queued` → `processing` → `published`)
     - Test HLS playback in browser / VLC player
 
 ---
 
-## 8. What Comes After This?
-
-- **Step 06: Playback & Streaming APIs (`GET /v1/videos/{id}/stream`)**:
-  - Exposing the `master.m3u8` URL.
-  - Playing the stream inside a Next.js / Video.js web player with adaptive quality switching.
+## 8. Status: Complete ✅
+The entire media processing pipeline, SQS worker, and multi-rendition HLS transcoding are fully functional and verified in FloCI S3 and VLC player!
