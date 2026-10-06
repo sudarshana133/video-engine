@@ -127,7 +127,13 @@ A minimal, beautiful web player demo (`web/player.html`):
 
 ## 7. What Comes After This?
 
-- **Phase 12 — CloudFront CDN Integration**:
-  - Routing S3 streaming through CloudFront for edge caching, lowering origin egress and latency.
-- **Phase 13 — Redis Caching**:
-  - Caching hot video metadata and stream configurations to protect PostgreSQL under high viewer concurrency.
+- **Step 07 — Playback Tracking & Resume Progress (`watch_history` / `watch_progress`)**:
+  - Heartbeat progress tracking API (`POST /v1/videos/{id}/progress`)
+  - Resume playback timestamp on stream fetch
+- **Step 08 — Redis Caching (Phase 7 in idea.md)**:
+  - Cache catalog and hot stream metadata to protect PostgreSQL under high viewer concurrency.
+
+---
+
+## 8. Status: Complete ✅
+The streaming endpoint `GET /v1/videos/{id}/stream` and HLS video playback in browser have been successfully implemented and verified!

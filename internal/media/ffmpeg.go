@@ -3,10 +3,12 @@ package media
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 func ExtractThumbnail(ctx context.Context, inputPath string, outputPath string) error {
@@ -99,9 +101,28 @@ func TranscodeHLS(ctx context.Context, inputPath string, outputDir string, metad
 		profiles = append(profiles, DefaultProfiles[0]) // Append 360p
 	}
 
+	var wg sync.WaitGroup
+	errChan := make(chan error, len(profiles))
+
 	for _, profile := range profiles {
-		if err := transcodeRendition(ctx, inputPath, outputDir, profile); err != nil {
-			return fmt.Errorf("failed to transcode %s: %w", profile.Name, err)
+		wg.Add(1)
+		go func(profile HLSProfile) {
+			defer wg.Done()
+
+			log.Printf("START transcoding %s", profile.Name)
+			if err := transcodeRendition(ctx, inputPath, outputDir, profile); err != nil {
+				errChan <- fmt.Errorf("failed to transcode %s: %w", profile.Name, err)
+			}
+			log.Printf("END transcoding %s", profile.Name)
+		}(profile)
+	}
+
+	wg.Wait()
+	close(errChan)
+
+	for err := range errChan {
+		if err != nil {
+			return err
 		}
 	}
 
