@@ -301,13 +301,14 @@ func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId str
 
 func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error) {
 	query := `
-		SELECT id, title, status, duration_seconds, stream_url, thumbnail_url
-		FROM videos
+		SELECT v.id, v.title, v.status, v.duration_seconds, v.stream_url, v.thumbnail_url, w.progress_seconds
+		FROM videos v
+		LEFT JOIN watch_progress w ON v.id = w.video_id
 		WHERE id = $1
 	`
 	var streamInfo types.StreamResponse
 
-	err := vh.db.QueryRowContext(ctx, query, videoId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl)
+	err := vh.db.QueryRowContext(ctx, query, videoId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl, &streamInfo.ProgressSeconds)
 
 	if err != nil {
 		return nil, err

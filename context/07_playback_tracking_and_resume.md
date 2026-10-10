@@ -126,15 +126,15 @@ Enhance the existing stream endpoint to return the authenticated user's saved pr
 ## 5. Developer Implementation Checklist
 
 1. [x] Create migration `migrations/000006_create_watch_progress.up.sql` and `down.sql`.
-2. [ ] Define types in `internal/types/watch.go` (e.g. `WatchProgress`, `UpdateProgressRequest`).
-3. [ ] Implement database repository methods in `internal/repository/postgres/watch_repo.go`:
+2. [x] Define types in `internal/types/watch.go` (e.g. `WatchProgress`, `UpdateProgressRequest`).
+3. [x] Implement database repository methods in `internal/repository/postgres/watch_repo.go`:
    - `UpsertWatchProgress(ctx, userID, videoID, progressSeconds, completed)`
    - `GetWatchProgress(ctx, userID, videoID)`
-4. [ ] Wire up service logic in `internal/service/video.go`:
+4. [x] Wire up service logic in `internal/service/video.go`:
    - Update `GetStreamInfo` to accept `userID` and attach `progress_seconds`.
    - Add `UpdateProgress(ctx, userID, videoID, progressSeconds)`.
-5. [ ] Implement handler and register route `POST /v1/videos/{id}/progress` with `authMiddleware`.
-6. [ ] Verify end-to-end:
+5. [x] Implement handler and register route `POST /v1/videos/{id}/progress` with `authMiddleware`.
+6. [x] Verify end-to-end:
    - Play video and send progress update.
    - Refresh or call `GET /v1/videos/{id}/stream` to confirm progress is persisted and returned.
 
