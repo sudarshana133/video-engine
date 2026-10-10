@@ -142,5 +142,12 @@ Enhance the existing stream endpoint to return the authenticated user's saved pr
 
 ## 6. What Comes After This?
 
-- **Phase 7 — Caching (Redis)**:
-  - Caching catalog feeds and session metadata in Redis to absorb heavy traffic.
+- **Step 08 — Redis Caching (Phase 7 in idea.md)**:
+  - Add Redis container to `docker-compose.yml`
+  - Implement Cache-Aside pattern for catalog APIs (`GET /v1/videos`, `GET /v1/videos/{id}`)
+  - Cache TTLs, invalidation on new video published, and cache stampede protection.
+
+---
+
+## 7. Status: Complete ✅
+Playback tracking via `POST /v1/videos/{id}/progress` and resume position injection via `GET /v1/videos/{id}/stream` are verified and fully implemented!

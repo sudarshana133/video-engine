@@ -111,7 +111,13 @@ func (vs *VideoService) UpdateVideoStatus(ctx context.Context, videoId string) e
 }
 
 func (vs *VideoService) GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error) {
-	streamInfo, err := vs.videoRepo.GetStreamInfo(ctx, videoId)
+	userId, ok := middleware.GetUserID(ctx)
+
+	if !ok {
+		return nil, fmt.Errorf("user id not found in context")
+	}
+
+	streamInfo, err := vs.videoRepo.GetStreamInfo(ctx, videoId, userId)
 	if err != nil {
 		return nil, err
 	}

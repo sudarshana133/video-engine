@@ -299,16 +299,17 @@ func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId str
 	return err
 }
 
-func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string) (*types.StreamResponse, error) {
+func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string, userId string) (*types.StreamResponse, error) {
 	query := `
-		SELECT v.id, v.title, v.status, v.duration_seconds, v.stream_url, v.thumbnail_url, w.progress_seconds
+		SELECT v.id, v.title, v.status, v.duration_seconds, v.stream_url, v.thumbnail_url,
+		COALESCE(w.progress_seconds, 0) AS progress_seconds
 		FROM videos v
-		LEFT JOIN watch_progress w ON v.id = w.video_id
+		LEFT JOIN watch_progress w ON v.id = w.video_id AND w.user_id = $2
 		WHERE id = $1
 	`
 	var streamInfo types.StreamResponse
 
-	err := vh.db.QueryRowContext(ctx, query, videoId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl, &streamInfo.ProgressSeconds)
+	err := vh.db.QueryRowContext(ctx, query, videoId, userId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl, &streamInfo.ProgressSeconds)
 
 	if err != nil {
 		return nil, err
@@ -342,7 +343,8 @@ func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId stri
 		ON CONFLICT (user_id, video_id)
 		DO UPDATE
 	 	SET progress_seconds = $3,
-			completed = $4
+			completed = $4,
+			updated_at = NOW()
 	`
 	var completed bool
 
