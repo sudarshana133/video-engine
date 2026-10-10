@@ -319,3 +319,38 @@ func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string) (*
 
 	return &streamInfo, nil
 }
+
+func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId string, userId string, progress_seconds int) error {
+	videoQuery := `
+		SELECT duration_seconds FROM videos
+		WHERE id = $1
+	`
+
+	var duration_seconds int
+
+	if err := vh.db.QueryRowContext(ctx, videoQuery, videoId).Scan(&duration_seconds); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return types.ErrVideoNotFound
+		}
+		return err
+	}
+
+	query := `
+		INSERT INTO watch_progress (user_id, video_id, progress_seconds, completed)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (user_id, video_id)
+		DO UPDATE
+	 	SET progress_seconds = $3,
+			completed = $4
+	`
+	var completed bool
+
+	if float64(progress_seconds) >= float64(duration_seconds)*0.95 {
+		completed = true
+	} else {
+		completed = false
+	}
+
+	_, err := vh.db.ExecContext(ctx, query, userId, videoId, progress_seconds, completed)
+	return err
+}

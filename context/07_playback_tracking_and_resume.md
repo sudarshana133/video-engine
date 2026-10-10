@@ -3,13 +3,15 @@
 ## 1. Overview & Objective
 
 In **Step 06**, we enabled HLS playback through `GET /v1/videos/{id}/stream`. However, in any modern streaming platform (Netflix, Prime Video, YouTube), viewers expect:
+
 1. **Resume Playback**: Picking up exactly where they stopped across devices and browser refreshes.
 2. **Continue Watching**: A carousel on the homepage showing partially watched videos.
 3. **Completion Tracking**: Marking a video finished once the viewer reaches ~90–95% duration.
 
 This brings us to completing the remaining goals of **Phase 6 — Streaming** from [`idea.md`](file:///Users/sudarshanavsharma/Downloads/coding/video-engine/idea.md#L1151-L1166):
-* **Playback tracking**
-* **Resume playback**
+
+- **Playback tracking**
+- **Resume playback**
 
 ---
 
@@ -45,6 +47,7 @@ sequenceDiagram
 We need a dedicated table to track user playback state.
 
 ### `watch_progress`
+
 ```sql
 CREATE TABLE watch_progress (
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -59,6 +62,7 @@ CREATE INDEX idx_watch_progress_user ON watch_progress(user_id, updated_at DESC)
 ```
 
 ### Key Considerations:
+
 1. **Composite Primary Key `(user_id, video_id)`**: Ensures each user has at most one progress entry per video.
 2. **UPSERT Pattern**: High frequency updates must use `ON CONFLICT (user_id, video_id) DO UPDATE SET ...` to avoid lock contention or duplicate rows.
 3. **Completion Rule**: If `progress_seconds >= video.duration_seconds * 0.95`, set `completed = TRUE`.
@@ -69,18 +73,19 @@ CREATE INDEX idx_watch_progress_user ON watch_progress(user_id, updated_at DESC)
 ## 4. API Endpoints
 
 ### 1. `POST /v1/videos/{id}/progress`
-* **Authentication**: Required (`Bearer <token>`).
-* **Request Body**:
+
+- **Authentication**: Required (`Bearer <token>`).
+- **Request Body**:
   ```json
   {
     "progress_seconds": 142
   }
   ```
-* **Logic**:
+- **Logic**:
   - Validate `progress_seconds >= 0`.
   - Fetch video duration to verify bounds and compute `completed` flag.
   - Upsert record into `watch_progress` with `last_watched_at = NOW()`.
-* **Response**: `200 OK`
+- **Response**: `200 OK`
   ```json
   {
     "video_id": "24f0e45d-5005-4ac0-b001-44906bc27f77",
@@ -92,7 +97,9 @@ CREATE INDEX idx_watch_progress_user ON watch_progress(user_id, updated_at DESC)
 ---
 
 ### 2. Update `GET /v1/videos/{id}/stream`
+
 Enhance the existing stream endpoint to return the authenticated user's saved progress:
+
 ```json
 {
   "id": "24f0e45d-5005-4ac0-b001-44906bc27f77",
@@ -104,19 +111,21 @@ Enhance the existing stream endpoint to return the authenticated user's saved pr
   "thumbnail_url": "http://localhost:4566/videos/hls/24f0e45d-5005-4ac0-b001-44906bc27f77/thumbnail.jpg"
 }
 ```
-* If the user hasn't watched this video yet, `progress_seconds` defaults to `0`.
+
+- If the user hasn't watched this video yet, `progress_seconds` defaults to `0`.
 
 ---
 
 ### 3. (Bonus) `GET /v1/videos/continue-watching`
-* **Authentication**: Required.
-* Returns list of videos where `completed = false` and `progress_seconds > 10`, sorted by `updated_at DESC LIMIT 10`.
+
+- **Authentication**: Required.
+- Returns list of videos where `completed = false` and `progress_seconds > 10`, sorted by `updated_at DESC LIMIT 10`.
 
 ---
 
 ## 5. Developer Implementation Checklist
 
-1. [ ] Create migration `migrations/000006_create_watch_progress.up.sql` and `down.sql`.
+1. [x] Create migration `migrations/000006_create_watch_progress.up.sql` and `down.sql`.
 2. [ ] Define types in `internal/types/watch.go` (e.g. `WatchProgress`, `UpdateProgressRequest`).
 3. [ ] Implement database repository methods in `internal/repository/postgres/watch_repo.go`:
    - `UpsertWatchProgress(ctx, userID, videoID, progressSeconds, completed)`

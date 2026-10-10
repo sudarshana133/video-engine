@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/queue"
 	"github.com/sudarshana133/video-engine/internal/repository"
 	"github.com/sudarshana133/video-engine/internal/storage"
@@ -116,4 +117,19 @@ func (vs *VideoService) GetStreamInfo(ctx context.Context, videoId string) (*typ
 	}
 
 	return streamInfo, nil
+}
+
+func (vs *VideoService) UpdateVideoProgress(ctx context.Context, videoId string, progress_seconds int) error {
+	userId, ok := middleware.GetUserID(ctx)
+
+	if !ok {
+		return fmt.Errorf("user id not found in context")
+	}
+
+	err := vs.videoRepo.UpdateVideoProgress(ctx, videoId, userId, progress_seconds)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

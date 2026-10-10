@@ -75,4 +75,5 @@ type StreamResponse struct {
 	DurationSeconds int    `json:"duration_seconds"`
 	StreamUrl       string `json:"stream_url"`
 	ThumbnailUrl    string `json:"thumbnail_url"`
+	ProgressSeconds int    `json:"progress_seconds"`
 }
