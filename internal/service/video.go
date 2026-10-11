@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
+	"github.com/sudarshana133/video-engine/internal/cache"
+	"github.com/sudarshana133/video-engine/internal/constants"
 	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/queue"
 	"github.com/sudarshana133/video-engine/internal/repository"
@@ -16,22 +19,23 @@ type VideoService struct {
 	videoRepo repository.VideoRepository
 	storage   storage.StorageRepository
 	queue     queue.Queue
+	cache     cache.Cache
 }
 
-func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cache cache.Cache) *VideoService {
 	return &VideoService{
 		videoRepo: videoRepo,
 		storage:   storage,
 		queue:     queue,
+		cache:     cache,
 	}
 }
 
 func (vs *VideoService) GetGenres(ctx context.Context) ([]*types.Genre, error) {
-	genres, err := vs.videoRepo.GetGenres(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return genres, nil
+	key := string(constants.GenresCacheKey)
+	return cache.GetOrSet(ctx, vs.cache, key, time.Hour*24, func(ctx context.Context) ([]*types.Genre, error) {
+		return vs.videoRepo.GetGenres(ctx)
+	})
 }
 
 func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateGenre) (*types.Genre, error) {
@@ -39,6 +43,14 @@ func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateG
 
 	if err != nil {
 		return nil, err
+	}
+
+	// Invalidate the cache
+	err = vs.cache.Delete(ctx, string(constants.GenresCacheKey))
+
+	// If cache invalidation fails, we log the error but do not return it to the client, as the genre creation was successful.
+	if err != nil {
+		log.Printf("Failed to invalidate genres cache: %v", err)
 	}
 
 	return genre, nil
@@ -51,23 +63,28 @@ func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateV
 		return nil, err
 	}
 
+	// Invalidate the cache
+	err = vs.cache.Delete(ctx, string(constants.VideosCacheKey))
+
+	// If cache invalidation fails, we log the error but do not return it to the client, as the video creation was successful.
+	if err != nil {
+		log.Printf("Failed to invalidate videos cache: %v", err)
+	}
 	return video, nil
 }
 
 func (vs *VideoService) GetVideos(ctx context.Context) ([]*types.VideoResponse, error) {
-	videos, err := vs.videoRepo.GetVideos(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return videos, nil
+	key := string(constants.VideosCacheKey)
+	return cache.GetOrSet(ctx, vs.cache, key, time.Hour*24, func(ctx context.Context) ([]*types.VideoResponse, error) {
+		return vs.videoRepo.GetVideos(ctx)
+	})
 }
 
 func (vs *VideoService) GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error) {
-	video, err := vs.videoRepo.GetVideoByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return video, nil
+	key := constants.VideoKey(id)
+	return cache.GetOrSet(ctx, vs.cache, key, time.Hour, func(ctx context.Context) (*types.VideoResponse, error) {
+		return vs.videoRepo.GetVideoByID(ctx, id)
+	})
 }
 
 func (vs *VideoService) GetUploadUrl(ctx context.Context, videoId string) (string, error) {
@@ -125,17 +142,17 @@ func (vs *VideoService) GetStreamInfo(ctx context.Context, videoId string) (*typ
 	return streamInfo, nil
 }
 
-func (vs *VideoService) UpdateVideoProgress(ctx context.Context, videoId string, progress_seconds int) error {
+func (vs *VideoService) UpdateVideoProgress(ctx context.Context, videoId string, progress_seconds int) (*types.UpdateProgressResponse, error) {
 	userId, ok := middleware.GetUserID(ctx)
 
 	if !ok {
-		return fmt.Errorf("user id not found in context")
+		return nil, fmt.Errorf("user id not found in context")
 	}
 
-	err := vs.videoRepo.UpdateVideoProgress(ctx, videoId, userId, progress_seconds)
+	res, err := vs.videoRepo.UpdateVideoProgress(ctx, videoId, userId, progress_seconds)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	return nil
+	return res, nil
 }

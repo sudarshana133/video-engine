@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/rs/cors"
+	"github.com/sudarshana133/video-engine/internal/cache/redis"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/handlers"
@@ -46,6 +47,18 @@ func main() {
 		log.Fatalf("Failed to create queue: %v", err)
 	}
 
+	// Create the redis client
+	redisClient := redis.CreateNewRedisClient(cfg.RedisUrl)
+	defer redisClient.Close()
+
+	status, err := redisClient.Ping(context.Background()).Result()
+	if err != nil {
+		log.Fatalf("Failed to ping redis: %v", err)
+	}
+	fmt.Printf("Redis connection created with status %s\n", status)
+
+	redisCache := redis.NewRedisCache(redisClient)
+
 	fmt.Println("Storage created")
 	fmt.Println("Queue created")
 	fmt.Println("DB connected")
@@ -74,7 +87,7 @@ func main() {
 
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
-	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue)
+	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue, redisCache)
 	videoHandler := handlers.NewVideoHandler(*videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 

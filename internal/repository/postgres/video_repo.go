@@ -322,7 +322,7 @@ func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string, us
 	return &streamInfo, nil
 }
 
-func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId string, userId string, progress_seconds int) error {
+func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId string, userId string, progress_seconds int) (*types.UpdateProgressResponse, error) {
 	videoQuery := `
 		SELECT duration_seconds FROM videos
 		WHERE id = $1
@@ -332,9 +332,9 @@ func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId stri
 
 	if err := vh.db.QueryRowContext(ctx, videoQuery, videoId).Scan(&duration_seconds); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return types.ErrVideoNotFound
+			return nil, types.ErrVideoNotFound
 		}
-		return err
+		return nil, err
 	}
 
 	query := `
@@ -345,6 +345,7 @@ func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId stri
 	 	SET progress_seconds = $3,
 			completed = $4,
 			updated_at = NOW()
+		RETURNING video_id, progress_seconds, completed
 	`
 	var completed bool
 
@@ -354,6 +355,12 @@ func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId stri
 		completed = false
 	}
 
-	_, err := vh.db.ExecContext(ctx, query, userId, videoId, progress_seconds, completed)
-	return err
+	var updateProgressData types.UpdateProgressResponse
+	err := vh.db.QueryRowContext(ctx, query, userId, videoId, progress_seconds, completed).Scan(&updateProgressData.VideoId, &updateProgressData.ProgressSeconds, &updateProgressData.Completed)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &updateProgressData, err
 }

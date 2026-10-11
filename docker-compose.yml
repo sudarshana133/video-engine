@@ -23,6 +23,26 @@ services:
     environment:
       FLOCI_STORAGE_MODE: hybrid
 
+  # redis
+  redis:
+    image: redis:latest
+    container_name: redis
+    ports:
+      - 6379:6379
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+
+  # redis-insight -> only for local development
+  redisinsight:
+    image: redis/redisinsight:latest
+    ports:
+      - 5540:5540
+    volumes:
+      - redisinsight:/data
+
 volumes:
   postgres_data:
   floci_data:
+  redis-data:
+  redisinsight:

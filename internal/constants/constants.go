@@ -1,0 +1,14 @@
+package constants
+
+import "fmt"
+
+type CacheKeys string
+
+const (
+	GenresCacheKey CacheKeys = "genres"
+	VideosCacheKey CacheKeys = "videos"
+)
+
+func VideoKey(id string) string {
+	return fmt.Sprintf("video:%s", id)
+}

@@ -226,11 +226,11 @@ func (vh *VideoHandler) UpdateVideoProgress(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	err = vh.videoService.UpdateVideoProgress(r.Context(), id, reqBody.ProgressSeconds)
+	res, err := vh.videoService.UpdateVideoProgress(r.Context(), id, reqBody.ProgressSeconds)
 	if err != nil {
 		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
 		return
 	}
 
-	response.WriteJson(w, http.StatusOK, map[string]string{"message": "video progress updated"})
+	response.WriteJson(w, http.StatusOK, res)
 }

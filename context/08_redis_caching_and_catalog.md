@@ -5,6 +5,7 @@
 In a production streaming platform like Netflix, the **Catalog Browsing APIs** (`GET /v1/videos`, `GET /v1/videos/{id}`) receive vastly more read traffic than write traffic (often 99% reads vs. 1% writes).
 
 Hitting PostgreSQL on every home screen render or catalog scroll:
+
 - Exhausts the database connection pool (`max_connections`).
 - Wastes database CPU on identical queries (`JSON_AGG`, `LEFT JOIN` genres).
 - Increases latency for viewers browsing the catalog.
@@ -27,7 +28,7 @@ sequenceDiagram
     activate API
     API->>Redis: GET "video:{id}"
     activate Redis
-    
+
     alt Cache HIT
         Redis-->>API: Cached JSON bytes
         deactivate Redis
@@ -38,7 +39,7 @@ sequenceDiagram
         activate DB
         DB-->>API: Video record
         deactivate DB
-        
+
         API->>Redis: SETEX "video:{id}" 300 (Cached JSON with 5m TTL)
         API-->>Client: 200 OK
     end
@@ -52,6 +53,7 @@ sequenceDiagram
 A cache without an invalidation strategy serves stale data forever.
 
 ### Strategies to implement:
+
 1. **Time-To-Live (TTL)**:
    - Every cached key must have an expiration (e.g. 5–15 minutes). This prevents stale data from staying permanently if invalidation fails.
 2. **Explicit Event Invalidation**:
@@ -63,46 +65,66 @@ A cache without an invalidation strategy serves stale data forever.
 ## 4. Key Design & Namespace Conventions
 
 Use clean, hierarchical colon-separated keys:
-* Single video: `video:{video_id}` (e.g., `video:24f0e45d-5005-4ac0-b001-44906bc27f77`)
-* Full catalog list: `videos:catalog`
-* Genre list: `genres:all`
+
+- Single video: `video:{video_id}` (e.g., `video:24f0e45d-5005-4ac0-b001-44906bc27f77`)
+- Full catalog list: `videos:catalog`
+- Genre list: `genres:all`
 
 ---
 
 ## 5. Failure Mode & Resilience: Cache Stampede & Cache Penetration
 
 ### 1. Redis Failure / Degradation:
+
 If Redis goes down, **the API must not crash**.
+
 - If Redis returns an error, the API should log the error and gracefully fall back to PostgreSQL (Fail-open).
 
 ### 2. Cache Stampede (Thundering Herd):
+
 When a popular video key expires, hundreds of concurrent requests might simultaneously miss the cache and overwhelm PostgreSQL.
+
 - Setting randomized TTLs (jitter, e.g., 5 min ± 30s) prevents mass simultaneous expirations.
 
 ---
 
 ## 6. Developer Implementation Checklist
 
-1. [ ] Add Redis service to `docker-compose.yml` (`image: redis:7-alpine`, port `6379:6379`).
-2. [ ] Add `REDIS_URL` or `REDIS_ADDR` to `.env` and `internal/config/config.go`.
-3. [ ] Install the official Go Redis client:
+1. [x] Add Redis service to `docker-compose.yml` (`image: redis:7-alpine`, port `6379:6379`).
+2. [x] Add `REDIS_URL` or `REDIS_ADDR` to `.env` and `internal/config/config.go`.
+3. [x] Install the official Go Redis client:
    ```bash
    go get github.com/redis/go-redis/v9
    ```
-4. [ ] Create Redis client wrapper in `internal/cache/redis/redis.go` with interface in `internal/cache/cache.go`:
-   - `Get(ctx, key)`
+4. [x] Create Redis client wrapper in `internal/cache/redis/redis.go` with interface in `internal/cache/cache.go`:
+   - `Get(ctx, key, data)`
    - `Set(ctx, key, value, ttl)`
    - `Delete(ctx, key)`
-5. [ ] Integrate caching into `VideoService` (`internal/service/video.go`):
-   - Cache `GetVideoByID` with Cache-Aside logic (`video:{id}`, 5 min TTL).
-   - Invalidate cache when a video is updated.
-6. [ ] Verify performance & latency:
+5. [x] Implement generic `cache.GetOrSet[T]` helper with:
+   - Cache hit return
+   - Fail-open fallback when Redis encounters network errors
+   - Automatic background cache population on misses
+   - TTL with jitter
+6. [x] Integrate caching into `VideoService` (`internal/service/video.go`):
+   - Cache `GetGenres` (`genres:all`, 24h TTL).
+   - Cache `GetVideos` (`videos:catalog`, 24h TTL).
+   - Cache `GetVideoByID` with clean key helper `constants.VideoKey(id)` (1h TTL).
+   - Invalidate cache when genres and videos are created.
+7. [x] Verify performance & latency:
    - First request (Cache MISS) vs. Second request (Cache HIT).
    - Inspect keys directly in Redis CLI (`docker exec -it <redis-container> redis-cli KEYS "*"`).
 
 ---
 
-## 7. What Comes After This?
+## 7. Status: Complete ✅
 
-- **Phase 8 — CloudFront / CDN Integration & Load Testing**:
-  - Benchmarking throughput differences between Uncached DB, Redis Cached, and CDN Edge delivery.
+The Cache-Aside pattern is fully operational across catalog read paths with automatic fail-open resiliency and event-based invalidation on write paths.
+
+---
+
+## 8. What Comes After This?
+
+- **Step 09 — CDN & Edge Delivery with CloudFront (Phase 8 in idea.md)**:
+  - Transition from direct object storage streaming to CDN edge delivery.
+  - HLS manifest vs segment caching policies (`Cache-Control`).
+  - Benchmarking throughput & TTFF differences between Direct S3 and CloudFront.

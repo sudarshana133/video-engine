@@ -21,6 +21,7 @@ type Config struct {
 	DbUrl     string
 	JwtSecret string
 	Aws       AwsConfig
+	RedisUrl  string
 }
 
 func MustLoad() Config {
@@ -76,6 +77,11 @@ func MustLoad() Config {
 		panic("AWS_QUEUE_URL is required")
 	}
 
+	redisUrl := os.Getenv("REDIS_URL")
+	if redisUrl == "" {
+		panic("REDIS_URL is required")
+	}
+
 	return Config{
 		PORT:      port,
 		Env:       env,
@@ -89,5 +95,6 @@ func MustLoad() Config {
 			Bucket:        awsBucket,
 			QueueUrl:      awsQueueUrl,
 		},
+		RedisUrl: redisUrl,
 	}
 }
