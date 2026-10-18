@@ -13,6 +13,7 @@ type AwsConfig struct {
 	DefaultRegion string
 	Bucket        string
 	QueueUrl      string
+	CdnBaseUrl    string
 }
 
 type Config struct {
@@ -77,6 +78,11 @@ func MustLoad() Config {
 		panic("AWS_QUEUE_URL is required")
 	}
 
+	awsCdnUrl := os.Getenv("AWS_CDN_BASE_URL")
+	if awsCdnUrl == "" {
+		panic("AWS_CDN_BASE_URL is required")
+	}
+
 	redisUrl := os.Getenv("REDIS_URL")
 	if redisUrl == "" {
 		panic("REDIS_URL is required")
@@ -94,6 +100,7 @@ func MustLoad() Config {
 			DefaultRegion: awsDefaultRegion,
 			Bucket:        awsBucket,
 			QueueUrl:      awsQueueUrl,
+			CdnBaseUrl:    awsCdnUrl,
 		},
 		RedisUrl: redisUrl,
 	}

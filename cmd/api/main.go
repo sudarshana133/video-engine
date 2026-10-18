@@ -87,7 +87,7 @@ func main() {
 
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
-	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue, redisCache)
+	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue, cfg.Aws.CdnBaseUrl, redisCache)
 	videoHandler := handlers.NewVideoHandler(*videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 

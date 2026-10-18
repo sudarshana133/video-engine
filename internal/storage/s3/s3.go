@@ -130,6 +130,16 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 			contentType = "image/jpeg"
 		}
 
+		var cacheControl string
+		switch filepath.Ext(path) {
+		case ".ts":
+			cacheControl = "public, max-age=31536000, immutable" // 1 year (immutable segments)
+		case ".m3u8":
+			cacheControl = "public, max-age=86400" // 24 hours (VOD playlists)
+		case ".jpg", ".jpeg":
+			cacheControl = "public, max-age=2592000" // 30 days (posters)
+		}
+
 		file, err := os.Open(path)
 		if err != nil {
 			return err
@@ -137,10 +147,11 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 		defer file.Close()
 
 		_, err = r.client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket:      &r.bucketName,
-			Key:         aws.String(s3Key),
-			Body:        file,
-			ContentType: aws.String(contentType),
+			Bucket:       &r.bucketName,
+			Key:          aws.String(s3Key),
+			Body:         file,
+			ContentType:  aws.String(contentType),
+			CacheControl: aws.String(cacheControl),
 		})
 		return err
 	})

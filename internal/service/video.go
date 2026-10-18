@@ -16,18 +16,20 @@ import (
 )
 
 type VideoService struct {
-	videoRepo repository.VideoRepository
-	storage   storage.StorageRepository
-	queue     queue.Queue
-	cache     cache.Cache
+	videoRepo  repository.VideoRepository
+	storage    storage.StorageRepository
+	queue      queue.Queue
+	cdnBaseUrl string
+	cache      cache.Cache
 }
 
-func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cache cache.Cache) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cdnBaseUrl string, cache cache.Cache) *VideoService {
 	return &VideoService{
-		videoRepo: videoRepo,
-		storage:   storage,
-		queue:     queue,
-		cache:     cache,
+		videoRepo:  videoRepo,
+		storage:    storage,
+		queue:      queue,
+		cdnBaseUrl: cdnBaseUrl,
+		cache:      cache,
 	}
 }
 
@@ -76,14 +78,32 @@ func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateV
 func (vs *VideoService) GetVideos(ctx context.Context) ([]*types.VideoResponse, error) {
 	key := string(constants.VideosCacheKey)
 	return cache.GetOrSet(ctx, vs.cache, key, time.Hour*24, func(ctx context.Context) ([]*types.VideoResponse, error) {
-		return vs.videoRepo.GetVideos(ctx)
+		videos, err := vs.videoRepo.GetVideos(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, video := range videos {
+			if video.ThumbnailUrl != "" {
+				video.ThumbnailUrl = fmt.Sprintf("%s/%s", vs.cdnBaseUrl, video.ThumbnailUrl)
+			}
+		}
+		return videos, err
 	})
 }
 
 func (vs *VideoService) GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error) {
 	key := constants.VideoKey(id)
 	return cache.GetOrSet(ctx, vs.cache, key, time.Hour, func(ctx context.Context) (*types.VideoResponse, error) {
-		return vs.videoRepo.GetVideoByID(ctx, id)
+		// Prepend with cdn url from config
+		video, error := vs.videoRepo.GetVideoByID(ctx, id)
+		if error != nil {
+			return nil, error
+		}
+		if video.ThumbnailUrl != "" {
+			video.ThumbnailUrl = fmt.Sprintf("%s/%s", vs.cdnBaseUrl, video.ThumbnailUrl)
+		}
+
+		return video, nil
 	})
 }
 
@@ -138,6 +158,9 @@ func (vs *VideoService) GetStreamInfo(ctx context.Context, videoId string) (*typ
 	if err != nil {
 		return nil, err
 	}
+	// Prepend stream url and thumbnail with cdn
+	streamInfo.ThumbnailUrl = fmt.Sprintf("%s/%s", vs.cdnBaseUrl, streamInfo.ThumbnailUrl)
+	streamInfo.StreamUrl = fmt.Sprintf("%s/%s", vs.cdnBaseUrl, streamInfo.StreamUrl)
 
 	return streamInfo, nil
 }
