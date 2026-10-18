@@ -1,0 +1,33 @@
+# ==========================================
+# Stage 1: Build the static Go binary
+# ==========================================
+
+FROM golang:1.26-alpine AS builder
+WORKDIR /app
+
+RUN apk add --no-cache git ca-certificates tzdata
+
+# 2. Leverage Docker cache: download dependencies first
+COPY go.mod go.sum ./
+RUN go mod download
+
+# 3. Copy full source code and compile
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o api ./cmd/api/main.go
+
+# ==========================================
+# Stage 2: Minimal runtime image
+# ==========================================
+FROM alpine:3.20
+
+WORKDIR /app
+
+# 4. Install root CA certs for outbound HTTPS (AWS S3, SQS)
+RUN apk --no-cache add ca-certificates tzdata
+
+# 5. Copy ONLY the compiled binary from the builder stage
+COPY --from=builder /app/api .
+
+# 6. Expose API port and run binary
+EXPOSE 8080
+ENTRYPOINT ["./api"]

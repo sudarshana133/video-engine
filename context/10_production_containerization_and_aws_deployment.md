@@ -178,16 +178,16 @@ To practice and test these production patterns without incurring AWS infrastruct
    - Checks database ping (`db.PingContext(ctx)`).
    - Checks Redis ping (`redisClient.Ping(ctx)`).
    - Returns `{ "status": "ok", "db": "up", "redis": "up" }`.
-2. [ ] Implement Graceful Shutdown in `cmd/api/main.go`:
+2. [x] Implement Graceful Shutdown in `cmd/api/main.go`:
    - Listen for `os.Interrupt` and `syscall.SIGTERM`.
    - Wrap `http.Server.Shutdown(ctx)` with a 15-second timeout context.
    - Cleanly close DB and Redis pools.
-3. [ ] Create production multi-stage Dockerfiles:
+3. [x] Create production multi-stage Dockerfiles:
    - `Dockerfile.api`
    - `Dockerfile.worker`
-4. [ ] Create `.dockerignore` to keep image builds clean (exclude `.git`, local binaries, test artifacts).
-5. [ ] Create `docker-compose.prod.yml` to verify the full containerized stack runs locally.
-6. [ ] Verify container health checks and image size:
+4. [x] Create `.dockerignore` to keep image builds clean (exclude `.git`, local binaries, test artifacts).
+5. [x] Create `docker-compose.prod.yml` to verify the full containerized stack runs locally.
+6. [x] Verify container health checks and image size:
    - Run `docker images` to verify images are minimal.
    - Test `GET /health` returns `200 OK`.
 

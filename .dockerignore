@@ -1,0 +1,9 @@
+.git
+.env
+.env.docker
+tmp
+bin
+*.mp4
+*.m3u8
+*.ts
+*.jpg
