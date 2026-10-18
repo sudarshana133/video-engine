@@ -12,11 +12,15 @@ services:
       retries: 3
     depends_on:
       - database
+      - floci
       - redis
 
   worker:
     build: Dockerfile.worker
     env_file: ".env.docker"
+    depends_on:
+      - database
+      - floci
 
   # Postgres db
   database:

@@ -2,8 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -15,6 +14,7 @@ import (
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/handlers"
+	"github.com/sudarshana133/video-engine/internal/logger"
 	"github.com/sudarshana133/video-engine/internal/middleware"
 	"github.com/sudarshana133/video-engine/internal/queue/sqs"
 	"github.com/sudarshana133/video-engine/internal/repository/postgres"
@@ -24,29 +24,35 @@ import (
 
 func main() {
 	cfg := config.MustLoad()
+	logger := logger.NewLogger(cfg.Env)
 
+	slog.SetDefault(logger)
 	db, err := db.Connect(cfg.DbUrl)
 
 	if err != nil {
-		log.Fatalf("main.db.connect: %v", err)
+		logger.Error("failed to connect to db", "error", err)
+		os.Exit(1)
 	}
 	defer db.Close()
 
 	s3Client, err := s3.NewS3Client(context.Background(), cfg.Aws)
 	if err != nil {
-		log.Fatalf("Failed to create s3 client: %v", err)
+		logger.Error("Failed to create s3 client:", "error", err)
+		os.Exit(1)
 	}
 	storageRepo := s3.NewStorageRepository(s3Client, cfg.Aws.Bucket)
 
 	sqsClient, err := sqs.NewSQSClient(context.Background())
 	if err != nil {
-		log.Fatalf("Failed to create sqs client: %v", err)
+		logger.Error("Failed to create sqs client", "error", err)
+		os.Exit(1)
 	}
 	sqsQueue := sqs.NewSQSQueue(sqsClient, cfg.Aws.QueueUrl)
 
 	// Create the queue
 	if err := sqsQueue.CreateQueue(context.Background(), cfg.Aws.QueueUrl); err != nil {
-		log.Fatalf("Failed to create queue: %v", err)
+		logger.Error("Failed to create queue", "error", err)
+		os.Exit(1)
 	}
 
 	// Create the redis client
@@ -55,15 +61,16 @@ func main() {
 
 	status, err := redisClient.Ping(context.Background()).Result()
 	if err != nil {
-		log.Fatalf("Failed to ping redis: %v", err)
+		logger.Error("Failed to ping redis", "error", err)
+		os.Exit(1)
 	}
-	fmt.Printf("Redis connection created with status %s\n", status)
+	logger.Info("Redis connection created", "status", status)
 
 	redisCache := redis.NewRedisCache(redisClient)
 
-	fmt.Println("Storage created")
-	fmt.Println("Queue created")
-	fmt.Println("DB connected")
+	logger.Debug("Storage created")
+	logger.Debug("Queue created")
+	logger.Debug("DB connected")
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{"*"},
@@ -97,7 +104,6 @@ func main() {
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 
 	port := cfg.PORT
-	fmt.Println("Server running on port " + port)
 
 	server := &http.Server{
 		Addr:         ":" + port,
@@ -113,22 +119,23 @@ func main() {
 
 	// start server in separate go routine
 	go func() {
-		log.Println("Server started on port " + port)
+		logger.Info("Server started", "port", port)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Server error %v", err)
+			logger.Error("Server error", "error", err)
+			os.Exit(1)
 		}
 	}()
 
 	<-stop
-	log.Println("Shutdown signal received")
+	logger.Info("Shutdown signal received")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
 	// graceful shutdown
 	if err := server.Shutdown(ctx); err != nil {
-		log.Printf("Sever shutdown error: %v", err)
+		logger.Error("Server shutdown error", "error", err)
 	}
 
-	log.Printf("Server stopped")
+	logger.Info("Server stopped")
 }

@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/sudarshana133/video-engine/internal/cache"
@@ -52,7 +52,7 @@ func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateG
 
 	// If cache invalidation fails, we log the error but do not return it to the client, as the genre creation was successful.
 	if err != nil {
-		log.Printf("Failed to invalidate genres cache: %v", err)
+		slog.Error("Failed to invalidate genres cache", "err", err)
 	}
 
 	return genre, nil
@@ -70,7 +70,7 @@ func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateV
 
 	// If cache invalidation fails, we log the error but do not return it to the client, as the video creation was successful.
 	if err != nil {
-		log.Printf("Failed to invalidate videos cache: %v", err)
+		slog.Error("Failed to invalidate videos cache", "error", err)
 	}
 	return video, nil
 }

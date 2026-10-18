@@ -3,7 +3,7 @@ package media
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,7 +77,7 @@ func transcodeRendition(ctx context.Context, inputPath string, outputDir string,
 		return err
 	}
 
-	fmt.Println("Generated ", string(output))
+	slog.Info("Generated transcoding", "output", output)
 	return nil
 }
 
@@ -109,11 +109,11 @@ func TranscodeHLS(ctx context.Context, inputPath string, outputDir string, metad
 		go func(profile HLSProfile) {
 			defer wg.Done()
 
-			log.Printf("START transcoding %s", profile.Name)
+			slog.Info("Started transcoding", "profileName", profile.Name)
 			if err := transcodeRendition(ctx, inputPath, outputDir, profile); err != nil {
 				errChan <- fmt.Errorf("failed to transcode %s: %w", profile.Name, err)
 			}
-			log.Printf("END transcoding %s", profile.Name)
+			slog.Info("Ended transcoding", "profileName", profile.Name)
 		}(profile)
 	}
 

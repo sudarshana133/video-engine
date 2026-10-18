@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -32,7 +32,7 @@ func (hs *HealthService) GetHealth(ctx context.Context) *types.HealthResponse {
 	err := hs.db.PingContext(dbCtx)
 
 	if err != nil {
-		log.Printf("%v", err)
+		slog.Error("db error", "err", err)
 		response.Db = "down"
 	} else {
 		response.Db = "up"
@@ -45,7 +45,7 @@ func (hs *HealthService) GetHealth(ctx context.Context) *types.HealthResponse {
 	err = hs.redis.Ping(redisCtx).Err()
 
 	if err != nil {
-		log.Printf("%v", err)
+		slog.Error("redis error", "err", err)
 		response.Redis = "down"
 	} else {
 		response.Redis = "up"
