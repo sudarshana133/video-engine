@@ -30,6 +30,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("main.db.connect: %v", err)
 	}
+	defer db.Close()
+
 	s3Client, err := s3.NewS3Client(context.Background(), cfg.Aws)
 	if err != nil {
 		log.Fatalf("Failed to create s3 client: %v", err)
@@ -74,10 +76,13 @@ func main() {
 
 	handler := c.Handler(mux)
 
-	mux.HandleFunc("GET /health", handlers.Health)
-
 	// Middlewares
 	authMiddleware := middleware.NewAuthMiddleware(cfg.JwtSecret)
+
+	// Health
+	healthService := service.NewHealthService(db, redisClient)
+	healthHandler := handlers.NewHealthHandler(healthService)
+	healthHandler.RegisterRoutes(mux)
 
 	// Authentication
 	userRepo := postgres.NewUserRepository(db)
