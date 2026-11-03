@@ -25,3 +25,7 @@ var (
 	ErrVideoAlreadyPublished = errors.New("video already published")
 	ErrVideoNotPublished     = errors.New("video not ready yet.")
 )
+
+var (
+	ErrInvalidFileSize = errors.New("invalid file size")
+)

@@ -158,3 +158,14 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 
 	return err
 }
+
+func (r *StorageRepository) InitiateMultiPartUpload(ctx context.Context, key string) (string, error) {
+	res, err := r.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
+		Bucket: aws.String(r.bucketName),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return "", err
+	}
+	return *res.UploadId, nil
+}

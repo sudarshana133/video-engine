@@ -364,3 +364,13 @@ func (vh *VideoRepository) UpdateVideoProgress(ctx context.Context, videoId stri
 
 	return &updateProgressData, err
 }
+
+func (vh *VideoRepository) CreateUploadEntry(ctx context.Context, videoId string, uploadRes *types.InitiateVideoUploadRes, fileSize int) error {
+	query := `
+		INSERT INTO video_uploads (video_id, upload_id, status, storage_key, file_size_bytes, part_size_bytes, total_parts)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	`
+
+	_, err := vh.db.ExecContext(ctx, query, videoId, uploadRes.UploadId, "initiated", uploadRes.Key, fileSize, uploadRes.PartSizeBytes, uploadRes.TotalParts)
+	return err
+}

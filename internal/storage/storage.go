@@ -15,4 +15,6 @@ type StorageRepository interface {
 
 	/* Uploads directory to s3 */
 	UploadDirectory(ctx context.Context, localDir string, s3Prefix string) error
+
+	InitiateMultiPartUpload(ctx context.Context, key string) (string, error)
 }

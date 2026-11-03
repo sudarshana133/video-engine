@@ -36,6 +36,7 @@ func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middl
 	mux.HandleFunc("POST /v1/videos/{id}/upload-complete", authMiddleware.RequireAuthFunc(vh.UploadComplete))
 	mux.HandleFunc("GET /v1/videos/{id}/stream", authMiddleware.RequireAuthFunc(vh.GetStreamInfo))
 	mux.HandleFunc("POST /v1/videos/{id}/progress", authMiddleware.RequireAuthFunc(vh.UpdateVideoProgress))
+	mux.HandleFunc("POST /v1/videos/{id}/upload/initiate", authMiddleware.RequireAuthFunc(vh.InitiateVideoUpload))
 }
 
 func (vh *VideoHandler) GetGenres(w http.ResponseWriter, r *http.Request) {
@@ -233,4 +234,40 @@ func (vh *VideoHandler) UpdateVideoProgress(w http.ResponseWriter, r *http.Reque
 	}
 
 	response.WriteJson(w, http.StatusOK, res)
+}
+
+func (vh *VideoHandler) InitiateVideoUpload(w http.ResponseWriter, r *http.Request) {
+	var id = r.PathValue("id")
+	if id == "" {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("id not provided")))
+		return
+	}
+
+	var reqBody types.InitiateVideoUpload
+	err := json.NewDecoder(r.Body).Decode(&reqBody)
+
+	if errors.Is(err, io.EOF) {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+		return
+	}
+
+	if err != nil {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+		return
+	}
+
+	if err := validator.New().Struct(reqBody); err != nil {
+		validationErrs := err.(validator.ValidationErrors)
+		response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validationErrs))
+		return
+	}
+
+	res, err := vh.videoService.InitiateVideoUpload(r.Context(), id, &reqBody)
+
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusCreated, res)
 }

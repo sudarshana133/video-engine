@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/sudarshana133/video-engine/internal/cache"
@@ -178,4 +179,72 @@ func (vs *VideoService) UpdateVideoProgress(ctx context.Context, videoId string,
 	}
 
 	return res, nil
+}
+
+type partPlan struct {
+	PartSize   int64
+	TotalParts int
+}
+
+func planParts(fileSize int) (partPlan, error) {
+	const (
+		mib      = 1 << 20
+		minPart  = 5 * mib
+		maxParts = 10000
+		maxFile  = 8 << 30
+	)
+	if fileSize <= 0 || fileSize > maxFile {
+		return partPlan{}, types.ErrInvalidFileSize
+	}
+
+	// 1. Start with a 20 MiB default
+	partSize := int64(10 * mib)
+
+	// 2. Smallest part size that keeps us at or under 10,000 parts
+	need := int64(math.Ceil(float64(fileSize) / maxParts))
+
+	// 3. If the default is too small, use a bigger one, rounded up to whole MiB
+	if need > partSize {
+		partSize = int64(math.Ceil(float64(need)/mib)) * mib
+	}
+
+	// 4. Number of parts needed to cover the file
+	total := int(math.Ceil(float64(fileSize) / float64(partSize)))
+
+	return partPlan{PartSize: partSize, TotalParts: total}, nil
+}
+
+func (vs *VideoService) InitiateVideoUpload(ctx context.Context, videoId string, newUpload *types.InitiateVideoUpload) (*types.InitiateVideoUploadRes, error) {
+	key, err := vs.videoRepo.GetUploadUrl(ctx, videoId)
+
+	if err != nil {
+		return nil, err
+	}
+
+	parts, err := planParts(newUpload.FileSizeBytes)
+
+	if err != nil {
+		return nil, err
+	}
+
+	uploadId, err := vs.storage.InitiateMultiPartUpload(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+
+	res := types.InitiateVideoUploadRes{
+		UploadId:      uploadId,
+		Key:           key,
+		PartSizeBytes: parts.PartSize,
+		TotalParts:    parts.TotalParts,
+	}
+
+	// Store in DB
+	err = vs.videoRepo.CreateUploadEntry(ctx, videoId, &res, newUpload.FileSizeBytes)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &res, nil
 }

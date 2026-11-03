@@ -77,3 +77,14 @@ type StreamResponse struct {
 	ThumbnailUrl    string `json:"thumbnail_url"`
 	ProgressSeconds int    `json:"progress_seconds"`
 }
+
+type InitiateVideoUpload struct {
+	FileSizeBytes int `json:"file_size_bytes" validate:"required"`
+}
+
+type InitiateVideoUploadRes struct {
+	UploadId      string `json:"upload_id"`
+	Key           string `json:"key"`
+	PartSizeBytes int64  `json:"part_size_bytes"`
+	TotalParts    int    `json:"total_parts"`
+}
