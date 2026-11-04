@@ -27,5 +27,8 @@ var (
 )
 
 var (
-	ErrInvalidFileSize = errors.New("invalid file size")
+	ErrInvalidFileSize     = errors.New("invalid file size")
+	ErrInvalidUploadId     = errors.New("invalid upload id")
+	ErrInvalidPartNumber   = errors.New("invalid part number")
+	ErrDuplicatePartNumber = errors.New("duplicate part number")
 )

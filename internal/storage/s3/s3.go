@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	cfgPkg "github.com/sudarshana133/video-engine/internal/config"
+	"github.com/sudarshana133/video-engine/internal/types"
 )
 
 type StorageRepository struct {
@@ -168,4 +169,33 @@ func (r *StorageRepository) InitiateMultiPartUpload(ctx context.Context, key str
 		return "", err
 	}
 	return *res.UploadId, nil
+}
+
+func (r *StorageRepository) GetPresignedUploadPartUrls(ctx context.Context, key string, uploadId string, parts []int) (*types.GetPartUrlsRes, error) {
+	var fileParts []types.FileMultiPart
+
+	for _, part := range parts {
+		result, err := r.presignedClient.PresignUploadPart(ctx, &s3.UploadPartInput{
+			Bucket:     aws.String(r.bucketName),
+			Key:        aws.String(key),
+			UploadId:   aws.String(uploadId),
+			PartNumber: aws.Int32(int32(part)),
+		}, func(opts *s3.PresignOptions) {
+			opts.Expires = 30 * time.Minute
+		})
+
+		if err != nil {
+			return nil, err
+		}
+		fileParts = append(fileParts, types.FileMultiPart{
+			PartNumber: part,
+			Url:        result.URL,
+		})
+	}
+
+	res := &types.GetPartUrlsRes{
+		Parts: fileParts,
+	}
+
+	return res, nil
 }

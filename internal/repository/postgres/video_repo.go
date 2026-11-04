@@ -374,3 +374,21 @@ func (vh *VideoRepository) CreateUploadEntry(ctx context.Context, videoId string
 	_, err := vh.db.ExecContext(ctx, query, videoId, uploadRes.UploadId, "initiated", uploadRes.Key, fileSize, uploadRes.PartSizeBytes, uploadRes.TotalParts)
 	return err
 }
+
+/*
+return id, total parts and error
+*/
+func (vh *VideoRepository) CheckUploadEntry(ctx context.Context, uploadId string) (string, int, error) {
+	query := `SELECT id, total_parts from video_uploads WHERE upload_id=$1`
+
+	var entryId string
+	var total_parts int
+	err := vh.db.QueryRowContext(ctx, query, uploadId).Scan(&entryId, &total_parts)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", 0, types.ErrInvalidUploadId
+		}
+		return "", 0, err
+	}
+	return entryId, total_parts, nil
+}

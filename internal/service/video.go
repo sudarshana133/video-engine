@@ -248,3 +248,39 @@ func (vs *VideoService) InitiateVideoUpload(ctx context.Context, videoId string,
 
 	return &res, nil
 }
+
+func (vs *VideoService) GetPartUrls(ctx context.Context, key string, uploadId string, parts []int) (*types.GetPartUrlsRes, error) {
+	// Validate upload id with the DB first if it's not present throw
+	// error immediately instead of sending it to S3
+	entryId, total_parts, err := vs.videoRepo.CheckUploadEntry(ctx, uploadId)
+	if err != nil {
+		return nil, err
+	}
+
+	// No entry id then it means uploadId is wrong
+	if entryId == "" {
+		return nil, types.ErrInvalidUploadId
+	}
+
+	// validate each part now
+	seen := make(map[int]struct{}, len(parts))
+
+	for _, part := range parts {
+		if part < 1 || part > total_parts {
+			return nil, types.ErrInvalidPartNumber
+		}
+
+		if _, exists := seen[part]; exists {
+			return nil, types.ErrDuplicatePartNumber
+		}
+
+		seen[part] = struct{}{}
+	}
+
+	// Now send the parts to storage
+	res, err := vs.storage.GetPresignedUploadPartUrls(ctx, key, uploadId, parts)
+	if err != nil {
+		return nil, err
+	}
+	return res, err
+}

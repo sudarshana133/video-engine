@@ -88,3 +88,17 @@ type InitiateVideoUploadRes struct {
 	PartSizeBytes int64  `json:"part_size_bytes"`
 	TotalParts    int    `json:"total_parts"`
 }
+
+type GetPartUrlsReq struct {
+	UploadId    string `json:"upload_id" validate:"required"`
+	PartNumbers []int  `json:"part_numbers" validate:"required,min=1,dive,min=1,max=1000"`
+}
+
+type FileMultiPart struct {
+	PartNumber int    `json:"part_number"`
+	Url        string `json:"url"`
+}
+
+type GetPartUrlsRes struct {
+	Parts []FileMultiPart
+}
