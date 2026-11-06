@@ -284,3 +284,12 @@ func (vs *VideoService) GetPartUrls(ctx context.Context, key string, uploadId st
 	}
 	return res, err
 }
+
+func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId string, key string, parts []types.CompletePart) error {
+	err := vs.storage.CompleteMultiPartUpload(ctx, uploadId, key, parts)
+	if err != nil {
+		return err
+	}
+	// Update status to DB and queue the id to SNS
+	return nil
+}

@@ -1,6 +1,8 @@
 package types
 
-import "time"
+import (
+	"time"
+)
 
 type Genre struct {
 	ID        string    `json:"id"`
@@ -100,5 +102,15 @@ type FileMultiPart struct {
 }
 
 type GetPartUrlsRes struct {
-	Parts []FileMultiPart
+	Parts []FileMultiPart `json:"parts"`
+}
+
+type CompletePart struct {
+	Etag       string `json:"etag" validate:"required"`
+	PartNumber int    `json:"part_number" validate:"required"`
+}
+
+type CompleteMultiPartUploadReq struct {
+	UploadId string         `json:"upload_id" validate:"required"`
+	Parts    []CompletePart `json:"parts" validate:"required"`
 }

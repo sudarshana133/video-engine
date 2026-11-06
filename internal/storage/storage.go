@@ -20,4 +20,5 @@ type StorageRepository interface {
 
 	InitiateMultiPartUpload(ctx context.Context, key string) (string, error)
 	GetPresignedUploadPartUrls(ctx context.Context, key string, uploadId string, parts []int) (*types.GetPartUrlsRes, error)
+	CompleteMultiPartUpload(ctx context.Context, uploadId string, key string, parts []types.CompletePart) error
 }

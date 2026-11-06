@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	awsTypes "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	cfgPkg "github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/types"
 )
@@ -198,4 +199,26 @@ func (r *StorageRepository) GetPresignedUploadPartUrls(ctx context.Context, key 
 	}
 
 	return res, nil
+}
+
+func (r *StorageRepository) CompleteMultiPartUpload(ctx context.Context, uploadId string, key string, parts []types.CompletePart) error {
+	// convert the custom parts to awstypes
+	var multiParts []awsTypes.CompletedPart
+
+	for _, part := range parts {
+		multiParts = append(multiParts, awsTypes.CompletedPart{
+			ETag:       aws.String(part.Etag),
+			PartNumber: aws.Int32(int32(part.PartNumber)),
+		})
+	}
+
+	_, err := r.client.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
+		Bucket:   aws.String(r.bucketName),
+		Key:      aws.String(key),
+		UploadId: aws.String(uploadId),
+		MultipartUpload: &awsTypes.CompletedMultipartUpload{
+			Parts: multiParts,
+		},
+	})
+	return err
 }
