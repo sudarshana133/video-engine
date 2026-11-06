@@ -12,6 +12,16 @@ type Genre struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type VideoUploadStatus string
+
+const (
+	UploadInitiated VideoUploadStatus = "initiated"
+	UploadQueued    VideoUploadStatus = "queued"
+	UploadCompleted VideoUploadStatus = "completed"
+	UploadAborted   VideoUploadStatus = "aborted"
+	UploadExpired   VideoUploadStatus = "expired"
+)
+
 type VideoType string
 
 const (

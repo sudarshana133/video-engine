@@ -1,5 +1,12 @@
 # Step 05: Media Processing Pipeline & HLS Transcoding (FFmpeg + FloCI SQS)
 
+## Important commands from SQS
+
+- To delete any message from sqs use
+  ```
+      aws sqs delete-message --queue-url http://localhost:4566/000000000000/video-queue --receipt-handle <Recipient-handle>
+  ```
+
 ## 1. Overview & Objective
 
 You now have a **production-ready direct media upload service**:
@@ -201,4 +208,5 @@ internal/
 ---
 
 ## 8. Status: Complete ✅
+
 The entire media processing pipeline, SQS worker, and multi-rendition HLS transcoding are fully functional and verified in FloCI S3 and VLC player!

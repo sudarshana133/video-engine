@@ -379,7 +379,7 @@ func (vh *VideoRepository) CreateUploadEntry(ctx context.Context, videoId string
 return id, total parts and error
 */
 func (vh *VideoRepository) CheckUploadEntry(ctx context.Context, uploadId string) (string, int, error) {
-	query := `SELECT id, total_parts from video_uploads WHERE upload_id=$1`
+	query := `SELECT id, total_parts FROM video_uploads WHERE upload_id=$1`
 
 	var entryId string
 	var total_parts int
@@ -391,4 +391,18 @@ func (vh *VideoRepository) CheckUploadEntry(ctx context.Context, uploadId string
 		return "", 0, err
 	}
 	return entryId, total_parts, nil
+}
+
+func (vh *VideoRepository) UpdateVideoUploadStatus(ctx context.Context, uploadId string, status types.VideoUploadStatus) error {
+	query := `
+		UPDATE video_uploads
+		SET status=$1
+		WHERE upload_id=$2
+	`
+
+	_, err := vh.db.ExecContext(ctx, query, status, uploadId)
+	if err != nil {
+		return err
+	}
+	return nil
 }

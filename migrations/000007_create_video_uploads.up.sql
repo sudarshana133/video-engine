@@ -1,5 +1,6 @@
 CREATE TYPE upload_session_status AS ENUM (
     'initiated',
+    'queued',
     'completed',
     'aborted',
     'expired'

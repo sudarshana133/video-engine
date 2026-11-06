@@ -25,4 +25,5 @@ type VideoRepository interface {
 	UpdateVideoProgress(ctx context.Context, videoId string, userId string, progress_seconds int) (*types.UpdateProgressResponse, error)
 	CreateUploadEntry(ctx context.Context, videoId string, uploadRes *types.InitiateVideoUploadRes, fileSize int) error
 	CheckUploadEntry(ctx context.Context, uploadId string) (string, int, error)
+	UpdateVideoUploadStatus(ctx context.Context, uploadId string, status types.VideoUploadStatus) error
 }

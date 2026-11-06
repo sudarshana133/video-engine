@@ -24,13 +24,14 @@ type VideoService struct {
 	cache      cache.Cache
 }
 
-func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cdnBaseUrl string, cache cache.Cache) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cdnBaseUrl string, cache cache.Cache, logger *slog.Logger) *VideoService {
 	return &VideoService{
 		videoRepo:  videoRepo,
 		storage:    storage,
 		queue:      queue,
 		cdnBaseUrl: cdnBaseUrl,
 		cache:      cache,
+		logger:     logger,
 	}
 }
 
@@ -290,6 +291,21 @@ func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId st
 	if err != nil {
 		return err
 	}
-	// Update status to DB and queue the id to SNS
+
+	err = vs.queue.SendMessage(ctx, key)
+	if err != nil {
+		vs.logger.Error(fmt.Sprintf("error %v", err))
+		return err
+	}
+	vs.logger.Info("video id queued")
+
+	err = vs.videoRepo.UpdateVideoUploadStatus(ctx, uploadId, types.UploadQueued)
+	if err != nil {
+		vs.logger.Error(fmt.Sprintf("error %v", err))
+		return err
+	}
+
+	vs.logger.Info("updated video upload status")
+
 	return nil
 }
