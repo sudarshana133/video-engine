@@ -22,6 +22,7 @@ type VideoService struct {
 	queue      queue.Queue
 	cdnBaseUrl string
 	cache      cache.Cache
+	logger     *slog.Logger
 }
 
 func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cdnBaseUrl string, cache cache.Cache, logger *slog.Logger) *VideoService {
