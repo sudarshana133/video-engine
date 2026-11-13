@@ -3,8 +3,10 @@ package media
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/sudarshana133/video-engine/internal/storage"
 )
@@ -28,9 +30,12 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 	defer os.RemoveAll(jobDir)
 
 	rawPath := filepath.Join(jobDir, "raw.mp4")
+
+	currentTime := time.Now()
 	if err := m.storage.DownloadObject(ctx, videoId, rawPath); err != nil {
 		return nil, fmt.Errorf("failed to downlaod raw video: %w", err)
 	}
+	slog.Info(fmt.Sprintf("time taken to download object %s", time.Since(currentTime)))
 	// Get video metadata
 	metadata, err := Probe(ctx, rawPath)
 	if err != nil {

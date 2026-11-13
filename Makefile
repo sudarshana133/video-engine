@@ -5,3 +5,9 @@ migrate-up:
 
 migrate-down:
 	@go run ./cmd/migrate down
+
+run:
+	@go run ./cmd/api
+
+run-worker:
+	@go run ./cmd/worker

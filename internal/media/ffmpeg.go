@@ -7,15 +7,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"sync"
 )
 
 func ExtractThumbnail(ctx context.Context, inputPath string, outputPath string) error {
+	if err := os.MkdirAll(filepath.Dir(outputPath), 0755); err != nil {
+		return fmt.Errorf("failed to create thumbnail directory: %w", err)
+	}
+
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-ss", "00:00:02", "-i", inputPath, "-frames:v", "1", outputPath)
-	_, err := cmd.Output()
-	if err != nil {
-		return err
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg thumbnail failed: %w (output: %s)", err, string(out))
 	}
 	return nil
 }
@@ -26,108 +29,101 @@ type HLSProfile struct {
 	Height       int
 	VideoBitrate string // "800k", "2500k"
 	AudioBitrate string // "96k", "128k"
+	MaxRate      string // Must be >= VideoBitrate
+	BufSize      string // Typically 2x MaxRate
 }
 
 var DefaultProfiles = []HLSProfile{
-	{Name: "360p", Width: 640, Height: 360, VideoBitrate: "800k", AudioBitrate: "96k"},
-	{Name: "720p", Width: 1280, Height: 720, VideoBitrate: "2500k", AudioBitrate: "128k"},
-	{Name: "1080p", Width: 1920, Height: 1080, VideoBitrate: "5000k", AudioBitrate: "192k"},
+	{Name: "360p", Width: 640, Height: 360, VideoBitrate: "800k", AudioBitrate: "96k", MaxRate: "900k", BufSize: "1800k"},
+	{Name: "720p", Width: 1280, Height: 720, VideoBitrate: "2500k", AudioBitrate: "128k", MaxRate: "2800k", BufSize: "5600k"},
+	{Name: "1080p", Width: 1920, Height: 1080, VideoBitrate: "5000k", AudioBitrate: "192k", MaxRate: "5500k", BufSize: "11000k"},
 }
 
-/*
-If video height is greater than profile height return those profiles
-*/
 func getProfilesForVideo(videoHeight int) []HLSProfile {
 	var profiles []HLSProfile
-
 	for _, profile := range DefaultProfiles {
 		if videoHeight >= profile.Height {
 			profiles = append(profiles, profile)
 		}
 	}
+	if len(profiles) == 0 {
+		profiles = append(profiles, DefaultProfiles[0]) // Fallback to 360p
+	}
 	return profiles
 }
 
-func transcodeRendition(ctx context.Context, inputPath string, outputDir string, profile HLSProfile) error {
-	// Create subfolder
-	err := os.MkdirAll(filepath.Join(outputDir, profile.Name), 0755)
-	if err != nil {
-		return err
+func detectVideoEncoder() string {
+	if runtime.GOOS == "darwin" {
+		return "h264_videotoolbox"
 	}
-	// Set playlist path
-	playlistPath := filepath.Join(outputDir, profile.Name, "playlist.m3u8")
-	// Set file name tempalte
-	fileNameTemplate := filepath.Join(outputDir, profile.Name, "segment_%03d.ts")
-
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-y",
-		"-i", inputPath,
-		"-vf", fmt.Sprintf("scale=w=%d:h=%d:force_original_aspect_ratio=decrease", profile.Width, profile.Height),
-		"-c:v", "libx264",
-		"-b:v", profile.VideoBitrate,
-		"-g", "48",
-		"-keyint_min", "48",
-		"-sc_threshold", "0",
-		"-hls_time", "6",
-		"-hls_playlist_type", "vod",
-		"-hls_segment_filename", fileNameTemplate,
-		playlistPath,
-	)
-	output, err := cmd.Output()
-	if err != nil {
-		return err
-	}
-
-	slog.Info("Generated transcoding", "output", output)
-	return nil
+	return "libx264"
 }
 
-func writeMasterPlaylist(outputDir string, profiles []HLSProfile) error {
-	content := "#EXTM3U\n#EXT-X-VERSION:3\n"
-	for _, p := range profiles {
-		bandwidth := strings.Replace(p.VideoBitrate, "k", "000", -1)
-		content += fmt.Sprintf("#EXT-X-STREAM-INF:BANDWIDTH=%s,RESOLUTION=%dx%d\n%s/playlist.m3u8\n", bandwidth, p.Width, p.Height, p.Name)
+func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, videoEncoder string) []string {
+	args := []string{"-y"}
+
+	if videoEncoder == "h264_videotoolbox" {
+		args = append(args, "-hwaccel", "videotoolbox")
 	}
 
-	masterPath := filepath.Join(outputDir, "master.m3u8")
-	err := os.WriteFile(masterPath, []byte(content), 0644)
+	args = append(args, "-i", inputPath)
 
-	return err
+	// Map video and audio streams once per profile
+	for range profiles {
+		args = append(args, "-map", "0:v:0", "-map", "0:a:0")
+	}
+
+	// Shared codec & pixel format settings
+	args = append(args, "-c:v", videoEncoder, "-pix_fmt", "yuv420p", "-c:a", "copy")
+	if videoEncoder == "libx264" {
+		args = append(args, "-preset", "fast")
+	}
+
+	// Per-profile scaling, bitrates, and var_stream_map entries
+	var streamMaps []string
+	for i, p := range profiles {
+		args = append(args,
+			fmt.Sprintf("-filter:v:%d", i), fmt.Sprintf("scale=w=%d:h=%d:force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2", p.Width, p.Height),
+			fmt.Sprintf("-b:v:%d", i), p.VideoBitrate,
+			fmt.Sprintf("-maxrate:v:%d", i), p.MaxRate,
+			fmt.Sprintf("-bufsize:v:%d", i), p.BufSize,
+		)
+		streamMaps = append(streamMaps, fmt.Sprintf("v:%d,a:%d,name:%s", i, i, p.Name))
+	}
+
+	// HLS packaging flags (automatically generates master.m3u8 + per-variant playlists/segments)
+	args = append(args,
+		"-var_stream_map", strings.Join(streamMaps, " "),
+		"-hls_list_size", "0",
+		"-threads", "0",
+		"-f", "hls",
+		"-hls_playlist_type", "vod",
+		"-hls_time", "5",
+		"-hls_flags", "independent_segments",
+		"-hls_segment_filename", filepath.Join(outputDir, "segment-%v-%03d.ts"),
+		"-master_pl_name", "master.m3u8",
+		filepath.Join(outputDir, "playlist-%v.m3u8"),
+	)
+
+	return args
 }
 
 func TranscodeHLS(ctx context.Context, inputPath string, outputDir string, metadata *VideoMetadata) error {
+	if err := os.MkdirAll(outputDir, 0755); err != nil {
+		return fmt.Errorf("failed to create output directory: %w", err)
+	}
+
 	profiles := getProfilesForVideo(metadata.Height)
+	encoder := detectVideoEncoder()
+	args := buildHLSArgs(profiles, inputPath, outputDir, encoder)
 
-	if len(profiles) == 0 {
-		profiles = append(profiles, DefaultProfiles[0]) // Append 360p
+	slog.Info("Starting HLS transcode", "input", inputPath, "encoder", encoder, "profiles", len(profiles))
+
+	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg transcode failed: %w (output: %s)", err, string(out))
 	}
 
-	var wg sync.WaitGroup
-	errChan := make(chan error, len(profiles))
-
-	for _, profile := range profiles {
-		wg.Add(1)
-		go func(profile HLSProfile) {
-			defer wg.Done()
-
-			slog.Info("Started transcoding", "profileName", profile.Name)
-			if err := transcodeRendition(ctx, inputPath, outputDir, profile); err != nil {
-				errChan <- fmt.Errorf("failed to transcode %s: %w", profile.Name, err)
-			}
-			slog.Info("Ended transcoding", "profileName", profile.Name)
-		}(profile)
-	}
-
-	wg.Wait()
-	close(errChan)
-
-	for err := range errChan {
-		if err != nil {
-			return err
-		}
-	}
-
-	if err := writeMasterPlaylist(outputDir, profiles); err != nil {
-		return fmt.Errorf("failed to write master playlist: %w", err)
-	}
+	slog.Info("Completed HLS transcode", "output_dir", outputDir)
 	return nil
 }

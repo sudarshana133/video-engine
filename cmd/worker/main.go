@@ -7,8 +7,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/sudarshana133/video-engine/internal/cache/redis"
 	"github.com/sudarshana133/video-engine/internal/config"
+	"github.com/sudarshana133/video-engine/internal/constants"
 	"github.com/sudarshana133/video-engine/internal/db"
 	"github.com/sudarshana133/video-engine/internal/logger"
 	"github.com/sudarshana133/video-engine/internal/media"
@@ -44,6 +47,18 @@ func main() {
 	}
 	videoRepo := postgres.NewVideoRepository(dbConn)
 
+	// Cache
+	redisClient := redis.CreateNewRedisClient(cfg.RedisUrl)
+	defer redisClient.Close()
+
+	status, err := redisClient.Ping(context.Background()).Result()
+	if err != nil {
+		logger.Error("Failed to ping redis", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("Redis connection created", "status", status)
+	redisCache := redis.NewRedisCache(redisClient)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -59,6 +74,7 @@ func main() {
 				continue
 			}
 
+			curTime := time.Now()
 			logger.Info("started processing", "videoId", videoId)
 
 			metadata, err := mediaRepo.ProcessVideo(ctx, videoId)
@@ -73,6 +89,8 @@ func main() {
 			thumnailUrl := fmt.Sprintf("hls/%s/thumbnail.jpg", videoId)
 			streamUrl := fmt.Sprintf("hls/%s/master.m3u8", videoId)
 
+			logger.Info(fmt.Sprintf("stream info generated in %s", time.Since(curTime)))
+
 			err = videoRepo.UpdateVideoPublished(ctx, videoId, int(metadata.Duration), thumnailUrl, streamUrl)
 
 			if err != nil {
@@ -81,6 +99,21 @@ func main() {
 			}
 
 			logger.Info("video published successfully", "videoId", videoId)
+
+			// delete the cache also
+			err = redisCache.Delete(ctx, string(constants.VideosCacheKey))
+			if err != nil {
+				logger.Error(fmt.Sprintf("videos cache clear error %v", err))
+				continue
+			}
+			err = redisCache.Delete(ctx, constants.VideoKey(videoId))
+
+			if err != nil {
+				logger.Error(fmt.Sprintf("videos cache clear error %v", err))
+				continue
+			}
+
+			logger.Info("cache cleared successfully")
 
 			if err := sqsQueue.DeleteMessage(ctx, receiptHandle); err != nil {
 				logger.Error("Failed to delete message", "error", err)

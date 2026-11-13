@@ -9,28 +9,28 @@ import (
 )
 
 type VideoMetadata struct {
-	Duration  float32
+	Duration  float64
 	Width     int
 	Height    int
 	MediaType string
 }
 
 type ffprobeOutput struct {
-	Frames []struct {
+	Streams []struct {
 		Width     int    `json:"width"`
 		Height    int    `json:"height"`
-		MediaType string `json:"media_type"`
-	} `json:"frames"`
+		CodecType string `json:"codec_type"`
+	} `json:"streams"`
 	Format struct {
 		Duration string `json:"duration"`
-	}
+	} `json:"format"`
 }
 
 func Probe(ctx context.Context, inputPath string) (*VideoMetadata, error) {
 	cmd := exec.CommandContext(ctx, "ffprobe",
 		"-v", "error",
-		"-show_format",
-		"-show_frames",
+		"-show_entries", "format=duration:stream=width,height,codec_type",
+		"-select_streams", "v:0",
 		"-of", "json",
 		inputPath,
 	)
@@ -45,16 +45,13 @@ func Probe(ctx context.Context, inputPath string) (*VideoMetadata, error) {
 		return nil, fmt.Errorf("failed to unmarshal ffprobe output: %v", err)
 	}
 
-	var width, height int
-	for _, s := range data.Frames {
-		if s.MediaType == "video" {
-			width = s.Width
-			height = s.Height
-		}
+	if len(data.Streams) == 0 {
+		return nil, fmt.Errorf("no video stream found for %s", inputPath)
 	}
 
-	if width == 0 || height == 0 {
-		return nil, fmt.Errorf("no valid video stream found in %s", inputPath)
+	stream := data.Streams[0]
+	if stream.Width <= 0 || stream.Height <= 0 {
+		return nil, fmt.Errorf("invalid video dimensions in %s", inputPath)
 	}
 
 	duration, err := strconv.ParseFloat(data.Format.Duration, 64)
@@ -64,8 +61,9 @@ func Probe(ctx context.Context, inputPath string) (*VideoMetadata, error) {
 	}
 
 	return &VideoMetadata{
-		Duration: float32(duration),
-		Width:    width,
-		Height:   height,
+		Duration:  float64(duration),
+		Width:     stream.Width,
+		Height:    stream.Height,
+		MediaType: stream.CodecType,
 	}, nil
 }
