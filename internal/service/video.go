@@ -229,7 +229,7 @@ func (vs *VideoService) InitiateVideoUpload(ctx context.Context, videoId string,
 		return nil, err
 	}
 
-	uploadId, err := vs.storage.InitiateMultiPartUpload(ctx, key)
+	uploadId, err := vs.storage.InitiateMultiPartUpload(ctx, key, "video/mp4")
 	if err != nil {
 		return nil, err
 	}

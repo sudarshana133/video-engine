@@ -6,6 +6,12 @@ import (
 	"github.com/joho/godotenv"
 )
 
+type S3Config struct {
+	AccessKey  string
+	SecretKey  string
+	Endpoint   string
+	CdnBaseUrl string
+}
 type AwsConfig struct {
 	Endpoint      string
 	AccessKey     string
@@ -13,7 +19,7 @@ type AwsConfig struct {
 	DefaultRegion string
 	Bucket        string
 	QueueUrl      string
-	CdnBaseUrl    string
+	S3Config
 }
 
 type Config struct {
@@ -78,14 +84,29 @@ func MustLoad() Config {
 		panic("AWS_QUEUE_URL is required")
 	}
 
-	awsCdnUrl := os.Getenv("AWS_CDN_BASE_URL")
-	if awsCdnUrl == "" {
+	cdnUrl := os.Getenv("AWS_CDN_BASE_URL")
+	if cdnUrl == "" {
 		panic("AWS_CDN_BASE_URL is required")
 	}
 
 	redisUrl := os.Getenv("REDIS_URL")
 	if redisUrl == "" {
 		panic("REDIS_URL is required")
+	}
+
+	s3AccessKey := os.Getenv("AWS_S3_ACCESS_KEY_ID")
+	if s3AccessKey == "" {
+		panic("AWS_S3_ACCESS_KEY_ID is required")
+	}
+
+	s3SecretKey := os.Getenv("AWS_S3_SECRET_ACCESS_KEY")
+	if s3SecretKey == "" {
+		panic("AWS_S3_SECRET_ACCESS_KEY is required")
+	}
+
+	s3Endpoint := os.Getenv("AWS_S3_ENDPOINT")
+	if s3Endpoint == "" {
+		panic("AWS_S3_ENDPOINT is required")
 	}
 
 	return Config{
@@ -100,7 +121,12 @@ func MustLoad() Config {
 			DefaultRegion: awsDefaultRegion,
 			Bucket:        awsBucket,
 			QueueUrl:      awsQueueUrl,
-			CdnBaseUrl:    awsCdnUrl,
+			S3Config: S3Config{
+				CdnBaseUrl: cdnUrl,
+				AccessKey:  s3AccessKey,
+				SecretKey:  s3SecretKey,
+				Endpoint:   s3Endpoint,
+			},
 		},
 		RedisUrl: redisUrl,
 	}

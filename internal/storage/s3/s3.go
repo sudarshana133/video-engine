@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	awsTypes "github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go/middleware"
 	cfgPkg "github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/types"
 )
@@ -35,8 +36,8 @@ func NewS3Client(ctx context.Context, awsCfg cfgPkg.AwsConfig) (*s3.Client, erro
 	sdkConfig, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(awsCfg.DefaultRegion),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
-			awsCfg.AccessKey,
-			awsCfg.SecretKey,
+			awsCfg.S3Config.AccessKey,
+			awsCfg.S3Config.SecretKey,
 			"",
 		)),
 	)
@@ -44,8 +45,13 @@ func NewS3Client(ctx context.Context, awsCfg cfgPkg.AwsConfig) (*s3.Client, erro
 		return nil, err
 	}
 	client := s3.NewFromConfig(sdkConfig, func(o *s3.Options) {
-		o.BaseEndpoint = aws.String(awsCfg.Endpoint)
+		o.BaseEndpoint = aws.String(awsCfg.S3Config.Endpoint)
 		o.UsePathStyle = true
+		// Remove middleware that adds Accept-Encoding to SigV4 SignedHeaders
+		o.APIOptions = append(o.APIOptions, func(stack *middleware.Stack) error {
+			stack.Finalize.Remove("DisableAcceptEncodingGzip")
+			return nil
+		})
 	})
 	return client, nil
 }
@@ -122,12 +128,12 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 		// s3Key becomes "hls/123/360p/segment_000.ts"
 		s3Key := filepath.ToSlash(filepath.Join(s3Prefix, relPath))
 
-		contentType := "application/octet-stream"
+		contentType := "video/mp4"
 		switch filepath.Ext(path) {
 		case ".m3u8":
-			contentType = "application/vnd.apple.mpegurl"
+			contentType = "text/plain"
 		case ".ts":
-			contentType = "video/MP2T"
+			contentType = "video/mp4"
 		case ".jpg", ".jpeg":
 			contentType = "image/jpeg"
 		}
@@ -161,10 +167,11 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 	return err
 }
 
-func (r *StorageRepository) InitiateMultiPartUpload(ctx context.Context, key string) (string, error) {
+func (r *StorageRepository) InitiateMultiPartUpload(ctx context.Context, key string, contentType string) (string, error) {
 	res, err := r.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
-		Bucket: aws.String(r.bucketName),
-		Key:    aws.String(key),
+		Bucket:      aws.String(r.bucketName),
+		Key:         aws.String(key),
+		ContentType: aws.String(contentType),
 	})
 	if err != nil {
 		return "", err
