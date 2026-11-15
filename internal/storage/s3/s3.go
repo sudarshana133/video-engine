@@ -229,3 +229,11 @@ func (r *StorageRepository) CompleteMultiPartUpload(ctx context.Context, uploadI
 	})
 	return err
 }
+
+func (r *StorageRepository) DeleteObject(ctx context.Context, key string) error {
+	_, err := r.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Key:    aws.String(key),
+		Bucket: aws.String(r.bucketName),
+	})
+	return err
+}

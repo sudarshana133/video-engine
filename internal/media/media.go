@@ -60,6 +60,14 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 	if err := m.storage.UploadDirectory(ctx, outputDir, s3Prefix); err != nil {
 		return nil, fmt.Errorf("failed to upload hls: %w", err)
 	}
+
+	// Delete the original file from storage
+	err = m.storage.DeleteObject(ctx, videoId)
+	if err != nil {
+		slog.Error("failed to delete original video", "error", err)
+	}
+	slog.Info("Delete the original video", "video id ", videoId)
+
 	return metadata, nil
 }
 
