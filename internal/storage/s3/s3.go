@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -111,7 +112,8 @@ func (r *StorageRepository) DownloadObject(ctx context.Context, key string, loca
 	return nil
 }
 
-func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string, s3Prefix string) error {
+func getFilePaths(localDir string) ([]string, error) {
+	var files []string
 	err := filepath.WalkDir(localDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -119,51 +121,86 @@ func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string
 		if d.IsDir() {
 			return nil
 		}
-		relPath, err := filepath.Rel(localDir, path)
+
 		if err != nil {
 			return err
 		}
 
-		// If s3Prefix is "hls/123" and relPath is "360p/segment_000.ts",
-		// s3Key becomes "hls/123/360p/segment_000.ts"
-		s3Key := filepath.ToSlash(filepath.Join(s3Prefix, relPath))
-
-		contentType := "video/mp4"
-		switch filepath.Ext(path) {
-		case ".m3u8":
-			contentType = "text/plain"
-		case ".ts":
-			contentType = "video/mp4"
-		case ".jpg", ".jpeg":
-			contentType = "image/jpeg"
-		}
-
-		var cacheControl string
-		switch filepath.Ext(path) {
-		case ".ts":
-			cacheControl = "public, max-age=31536000, immutable" // 1 year (immutable segments)
-		case ".m3u8":
-			cacheControl = "public, max-age=86400" // 24 hours (VOD playlists)
-		case ".jpg", ".jpeg":
-			cacheControl = "public, max-age=2592000" // 30 days (posters)
-		}
-
-		file, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer file.Close()
-
-		_, err = r.client.PutObject(ctx, &s3.PutObjectInput{
-			Bucket:       &r.bucketName,
-			Key:          aws.String(s3Key),
-			Body:         file,
-			ContentType:  aws.String(contentType),
-			CacheControl: aws.String(cacheControl),
-		})
+		files = append(files, path)
 		return err
 	})
 
+	if err != nil {
+		return nil, err
+	}
+	return files, nil
+}
+
+/*
+Gets file content type,cache control
+*/
+func getFileTypeAndCacheControl(path string) (string, string) {
+	contentType := "video/mp4"
+	switch filepath.Ext(path) {
+	case ".m3u8":
+		contentType = "text/plain"
+	case ".ts":
+		contentType = "video/mp4"
+	case ".jpg", ".jpeg":
+		contentType = "image/jpeg"
+	}
+
+	var cacheControl string
+	switch filepath.Ext(path) {
+	case ".ts":
+		cacheControl = "public, max-age=31536000, immutable" // 1 year (immutable segments)
+	case ".m3u8":
+		cacheControl = "public, max-age=86400" // 24 hours (VOD playlists)
+	case ".jpg", ".jpeg":
+		cacheControl = "public, max-age=2592000" // 30 days (posters)
+	}
+	return contentType, cacheControl
+}
+
+func (r *StorageRepository) uploadFile(ctx context.Context, localDir string, path string, s3Prefix string, contentType string, cacheControl string) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	relPath, err := filepath.Rel(localDir, path)
+
+	// If s3Prefix is "hls/123" and relPath is "360p/segment_000.ts",
+	// s3Key becomes "hls/123/360p/segment_000.ts"
+	s3Key := filepath.ToSlash(filepath.Join(s3Prefix, relPath))
+
+	_, err = r.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:       &r.bucketName,
+		Key:          aws.String(s3Key),
+		Body:         file,
+		ContentType:  aws.String(contentType),
+		CacheControl: aws.String(cacheControl),
+	})
+	return err
+}
+
+func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string, s3Prefix string) error {
+	filePaths, err := getFilePaths(localDir)
+
+	if err != nil {
+		return err
+	}
+
+	for _, filePath := range filePaths {
+		// Get file content type and cache control
+		contentType, cacheControl := getFileTypeAndCacheControl(filePath)
+		// Upload file
+		err := r.uploadFile(ctx, localDir, filePath, s3Prefix, contentType, cacheControl)
+		if err != nil {
+			slog.Error("failed to upload file", "file", filePath, "error", err)
+		}
+	}
 	return err
 }
 
