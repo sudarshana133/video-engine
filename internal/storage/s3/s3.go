@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -122,10 +123,6 @@ func getFilePaths(localDir string) ([]string, error) {
 			return nil
 		}
 
-		if err != nil {
-			return err
-		}
-
 		files = append(files, path)
 		return err
 	})
@@ -162,7 +159,11 @@ func getFileTypeAndCacheControl(path string) (string, string) {
 	return contentType, cacheControl
 }
 
-func (r *StorageRepository) uploadFile(ctx context.Context, localDir string, path string, s3Prefix string, contentType string, cacheControl string) error {
+/* Gets the file content type and cache control and uploads to storage */
+func (r *StorageRepository) uploadFile(ctx context.Context, localDir string, path string, s3Prefix string) error {
+	// Get file content type and cache control
+	contentType, cacheControl := getFileTypeAndCacheControl(path)
+
 	file, err := os.Open(path)
 	if err != nil {
 		return err
@@ -171,6 +172,9 @@ func (r *StorageRepository) uploadFile(ctx context.Context, localDir string, pat
 
 	relPath, err := filepath.Rel(localDir, path)
 
+	if err != nil {
+		return err
+	}
 	// If s3Prefix is "hls/123" and relPath is "360p/segment_000.ts",
 	// s3Key becomes "hls/123/360p/segment_000.ts"
 	s3Key := filepath.ToSlash(filepath.Join(s3Prefix, relPath))
@@ -186,22 +190,43 @@ func (r *StorageRepository) uploadFile(ctx context.Context, localDir string, pat
 }
 
 func (r *StorageRepository) UploadDirectory(ctx context.Context, localDir string, s3Prefix string) error {
+	slog.Info("Started uploading...")
 	filePaths, err := getFilePaths(localDir)
 
 	if err != nil {
 		return err
 	}
 
-	for _, filePath := range filePaths {
-		// Get file content type and cache control
-		contentType, cacheControl := getFileTypeAndCacheControl(filePath)
-		// Upload file
-		err := r.uploadFile(ctx, localDir, filePath, s3Prefix, contentType, cacheControl)
-		if err != nil {
-			slog.Error("failed to upload file", "file", filePath, "error", err)
-		}
+	var wg sync.WaitGroup
+	var jobs = make(chan string, len(filePaths)) // File paths uploaded to this channel
+	var errChan = make(chan error, len(filePaths))
+	var numWorkers = 20
+
+	for range numWorkers {
+		// A worker is starting now
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for filePath := range jobs {
+				err := r.uploadFile(ctx, localDir, filePath, s3Prefix)
+				if err != nil {
+					slog.Error("failed to upload file", "file", filePath, "error", err)
+					errChan <- err
+				}
+			}
+		}()
 	}
-	return err
+
+	for _, path := range filePaths {
+		jobs <- path
+	}
+	close(jobs)
+
+	wg.Wait()
+	close(errChan)
+
+	slog.Info("Uploading finished...")
+	return <-errChan
 }
 
 func (r *StorageRepository) InitiateMultiPartUpload(ctx context.Context, key string, contentType string) (string, error) {
