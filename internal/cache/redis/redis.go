@@ -19,12 +19,15 @@ func NewRedisCache(client *redis.Client) *RedisCache {
 	}
 }
 
-func CreateNewRedisClient(redisUrl string) *redis.Client {
-	client := redis.NewClient(&redis.Options{
-		Addr: redisUrl,
-	})
+func CreateNewRedisClient(redisUrl string) (*redis.Client, error) {
+	opts, err := redis.ParseURL(redisUrl)
+	if err != nil {
+		return nil, err
+	}
 
-	return client
+	client := redis.NewClient(opts)
+
+	return client, nil
 }
 
 func (rc *RedisCache) Get(ctx context.Context, key string, data any) error {

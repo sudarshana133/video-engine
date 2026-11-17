@@ -56,7 +56,11 @@ func main() {
 	}
 
 	// Create the redis client
-	redisClient := redis.CreateNewRedisClient(cfg.RedisUrl)
+	redisClient, err := redis.CreateNewRedisClient(cfg.RedisUrl)
+	if err != nil {
+		logger.Error("Failed to connec to redis", "error", err)
+		return
+	}
 	defer redisClient.Close()
 
 	status, err := redisClient.Ping(context.Background()).Result()

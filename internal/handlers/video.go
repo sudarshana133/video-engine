@@ -35,7 +35,7 @@ func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middl
 	mux.HandleFunc("POST /v1/videos/{id}/upload-url", authMiddleware.RequireAuthFunc(vh.GetUploadUrl))
 	mux.HandleFunc("POST /v1/videos/{id}/upload-complete", authMiddleware.RequireAuthFunc(vh.UploadComplete))
 	mux.HandleFunc("GET /v1/videos/{id}/stream", authMiddleware.RequireAuthFunc(vh.GetStreamInfo))
-	mux.HandleFunc("POST /v1/videos/{id}/progress", authMiddleware.RequireAuthFunc(vh.UpdateVideoProgress))
+	mux.HandleFunc("PUT /v1/videos/{id}/progress", authMiddleware.RequireAuthFunc(vh.UpdateVideoProgress))
 	mux.HandleFunc("POST /v1/videos/{id}/upload/initiate", authMiddleware.RequireAuthFunc(vh.InitiateVideoUpload))
 	mux.HandleFunc("POST /v1/videos/{id}/upload/part-urls", authMiddleware.RequireAuthFunc(vh.GetPartUrls))
 	mux.HandleFunc("POST /v1/videos/{id}/upload/complete", authMiddleware.RequireAuthFunc(vh.CompleteMultiPartUpload))

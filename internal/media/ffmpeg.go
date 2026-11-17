@@ -24,7 +24,7 @@ func ExtractThumbnail(ctx context.Context, inputPath string, outputPath string) 
 }
 
 type HLSProfile struct {
-	Name         string // "360p", "720p", "1080p"
+	Name         string //  "720p", "1080p"
 	Width        int
 	Height       int
 	VideoBitrate string // "800k", "2500k"
@@ -34,7 +34,6 @@ type HLSProfile struct {
 }
 
 var DefaultProfiles = []HLSProfile{
-	{Name: "360p", Width: 640, Height: 360, VideoBitrate: "800k", AudioBitrate: "96k", MaxRate: "900k", BufSize: "1800k"},
 	{Name: "720p", Width: 1280, Height: 720, VideoBitrate: "2500k", AudioBitrate: "128k", MaxRate: "2800k", BufSize: "5600k"},
 	{Name: "1080p", Width: 1920, Height: 1080, VideoBitrate: "5000k", AudioBitrate: "192k", MaxRate: "5500k", BufSize: "11000k"},
 }
@@ -47,7 +46,7 @@ func getProfilesForVideo(videoHeight int) []HLSProfile {
 		}
 	}
 	if len(profiles) == 0 {
-		profiles = append(profiles, DefaultProfiles[0]) // Fallback to 360p
+		profiles = append(profiles, DefaultProfiles[0]) // Fallback to 720p
 	}
 	return profiles
 }
