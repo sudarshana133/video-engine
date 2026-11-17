@@ -49,12 +49,6 @@ func main() {
 	}
 	sqsQueue := sqs.NewSQSQueue(sqsClient, cfg.Aws.QueueUrl)
 
-	// Create the queue
-	if err := sqsQueue.CreateQueue(context.Background(), cfg.Aws.QueueUrl); err != nil {
-		logger.Error("Failed to create queue", "error", err)
-		os.Exit(1)
-	}
-
 	// Create the redis client
 	redisClient, err := redis.CreateNewRedisClient(cfg.RedisUrl)
 	if err != nil {
