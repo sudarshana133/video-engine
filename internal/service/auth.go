@@ -57,7 +57,7 @@ func (s *AuthService) LoginUser(ctx context.Context, loginReq *types.LoginReques
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"username": user.Username,
 		"id":       user.Id,
-		"exp":      time.Now().Add(time.Minute * 2).Unix(),
+		"exp":      time.Now().Add(time.Minute * 20).Unix(),
 	})
 	tokenString, err := token.SignedString(s.jwtSecret)
 	if err != nil {

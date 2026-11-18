@@ -62,6 +62,9 @@ func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateG
 }
 
 func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error) {
+	if newVideo.VideoType == "" {
+		newVideo.VideoType = "movie"
+	}
 	video, err := vs.videoRepo.CreateVideo(ctx, newVideo)
 
 	if err != nil {

@@ -60,9 +60,8 @@ type CreateVideoRequest struct {
 	Description     string    `json:"description" validate:"required"`
 	ReleaseYear     int       `json:"release_year" validate:"required"`
 	DurationSeconds int       `json:"duration_seconds" validate:"required"`
-	VideoType       VideoType `json:"video_type" validate:"required"`
+	VideoType       VideoType `json:"video_type"`
 	Status          Status    `json:"status" validate:"required"`
-	ThumbnailUrl    string    `json:"thumbnail_url" validate:"required"`
 	Genre_IDs       []string  `json:"genre_ids" validate:"required"`
 }
 

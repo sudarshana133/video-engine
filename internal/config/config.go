@@ -13,7 +13,6 @@ type S3Config struct {
 	CdnBaseUrl string
 }
 type AwsConfig struct {
-	Endpoint      string
 	AccessKey     string
 	SecretKey     string
 	DefaultRegion string
@@ -52,11 +51,6 @@ func MustLoad() Config {
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
 		panic("JWT_SECRET is required")
-	}
-
-	awsEndpoint := os.Getenv("AWS_ENDPOINT_URL")
-	if awsEndpoint == "" {
-		panic("AWS_ENDPOINT_URL is required")
 	}
 
 	awsAccessKey := os.Getenv("AWS_ACCESS_KEY_ID")
@@ -115,7 +109,6 @@ func MustLoad() Config {
 		DbUrl:     dbUrl,
 		JwtSecret: jwtSecret,
 		Aws: AwsConfig{
-			Endpoint:      awsEndpoint,
 			AccessKey:     awsAccessKey,
 			SecretKey:     awsSecretKey,
 			DefaultRegion: awsDefaultRegion,
