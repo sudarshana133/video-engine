@@ -33,7 +33,7 @@ func main() {
 	storageRepo := s3.NewStorageRepository(s3Client, cfg.Aws.Bucket)
 	mediaRepo := media.NewMedia(storageRepo)
 
-	sqsClient, err := sqs.NewSQSClient(context.Background())
+	sqsClient, err := sqs.NewSQSClient(context.Background(), cfg.Aws.DefaultRegion)
 	if err != nil {
 		logger.Error("Failed to create sqs client", "error", err)
 		os.Exit(1)
