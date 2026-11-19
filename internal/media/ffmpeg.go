@@ -28,14 +28,13 @@ type HLSProfile struct {
 	Width        int
 	Height       int
 	VideoBitrate string // "800k", "2500k"
-	AudioBitrate string // "96k", "128k"
 	MaxRate      string // Must be >= VideoBitrate
 	BufSize      string // Typically 2x MaxRate
 }
 
 var DefaultProfiles = []HLSProfile{
-	{Name: "720p", Width: 1280, Height: 720, VideoBitrate: "2500k", AudioBitrate: "128k", MaxRate: "2800k", BufSize: "5600k"},
-	{Name: "1080p", Width: 1920, Height: 1080, VideoBitrate: "5000k", AudioBitrate: "192k", MaxRate: "5500k", BufSize: "11000k"},
+	{Name: "720p", Width: 1280, Height: 720, VideoBitrate: "2500k", MaxRate: "2800k", BufSize: "5600k"},
+	{Name: "1080p", Width: 1920, Height: 1080, VideoBitrate: "5000k", MaxRate: "5500k", BufSize: "11000k"},
 }
 
 func getProfilesForVideo(videoHeight int) []HLSProfile {
@@ -58,7 +57,7 @@ func detectVideoEncoder() string {
 	return "libx264"
 }
 
-func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, videoEncoder string) []string {
+func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, videoEncoder string, audioMetadata []AudioMetadata) []string {
 	args := []string{"-y"}
 
 	if videoEncoder == "h264_videotoolbox" {
@@ -67,19 +66,59 @@ func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, vid
 
 	args = append(args, "-i", inputPath)
 
-	// Map video and audio streams once per profile
+	// 1. Map all audio tracks using their GLOBAL stream indexes
+	for _, track := range audioMetadata {
+		args = append(args,
+			"-map", fmt.Sprintf("0:%d", track.Index),
+		)
+	}
+
+	// Map video streams once per profile
 	for range profiles {
-		args = append(args, "-map", "0:v:0", "-map", "0:a:0")
+		args = append(args, "-map", "0:v:0")
 	}
 
 	// Shared codec & pixel format settings
-	args = append(args, "-c:v", videoEncoder, "-pix_fmt", "yuv420p", "-c:a", "copy")
+	args = append(args, "-c:v", videoEncoder, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k")
+
 	if videoEncoder == "libx264" {
 		args = append(args, "-preset", "fast")
 	}
 
-	// Per-profile scaling, bitrates, and var_stream_map entries
 	var streamMaps []string
+
+	// Build audio stream mappings
+	for i, track := range audioMetadata {
+		name := track.Title
+		if name == "" {
+			name = track.Language
+		}
+		if name == "" {
+			name = fmt.Sprintf("Track_%d", i+1)
+		}
+
+		name = strings.NewReplacer(
+			" ", "_",
+			",", "_",
+			":", "_",
+			"'", "",
+			"\"", "",
+		).Replace(name)
+
+		audioMap := fmt.Sprintf("a:%d,agroup:audio,name:%s", i, name)
+
+		if track.Language != "" {
+			audioMap += ",language:" + track.Language
+		}
+
+		if i == 0 {
+			audioMap += ",default:yes"
+		}
+
+		streamMaps = append(streamMaps, audioMap)
+	}
+
+	// Per-profile scaling, bitrates, and var_stream_map entries
 	for i, p := range profiles {
 		args = append(args,
 			fmt.Sprintf("-filter:v:%d", i), fmt.Sprintf("scale=w=%d:h=%d:force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2", p.Width, p.Height),
@@ -87,7 +126,13 @@ func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, vid
 			fmt.Sprintf("-maxrate:v:%d", i), p.MaxRate,
 			fmt.Sprintf("-bufsize:v:%d", i), p.BufSize,
 		)
-		streamMaps = append(streamMaps, fmt.Sprintf("v:%d,a:%d,name:%s", i, i, p.Name))
+		videoMap := fmt.Sprintf("v:%d,name:%s", i, p.Name)
+
+		if len(audioMetadata) > 0 {
+			videoMap = fmt.Sprintf("v:%d,agroup:audio,name:%s", i, p.Name)
+		}
+
+		streamMaps = append(streamMaps, videoMap)
 	}
 
 	// HLS packaging flags (automatically generates master.m3u8 + per-variant playlists/segments)
@@ -107,14 +152,14 @@ func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, vid
 	return args
 }
 
-func TranscodeHLS(ctx context.Context, inputPath string, outputDir string, metadata *VideoMetadata) error {
+func TranscodeHLS(ctx context.Context, inputPath string, outputDir string, videoMetadata *VideoMetadata, audioMetadata []AudioMetadata) error {
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		return fmt.Errorf("failed to create output directory: %w", err)
 	}
 
-	profiles := getProfilesForVideo(metadata.Height)
+	profiles := getProfilesForVideo(videoMetadata.Height)
 	encoder := detectVideoEncoder()
-	args := buildHLSArgs(profiles, inputPath, outputDir, encoder)
+	args := buildHLSArgs(profiles, inputPath, outputDir, encoder, audioMetadata)
 
 	slog.Info("Starting HLS transcode", "input", inputPath, "encoder", encoder, "profiles", len(profiles))
 

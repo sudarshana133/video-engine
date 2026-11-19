@@ -17,14 +17,18 @@ func NewSQSQueue(sqsClient *sqs.Client, queueUrl string) *Queue {
 	return &Queue{sqsClient: sqsClient, queueUrl: queueUrl}
 }
 
-func NewSQSClient(ctx context.Context, region string) (*sqs.Client, error) {
+func NewSQSClient(ctx context.Context, region string, env string) (*sqs.Client, error) {
 	sdkConfig, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(region),
 	)
 	if err != nil {
 		return nil, err
 	}
-	return sqs.NewFromConfig(sdkConfig), nil
+	return sqs.NewFromConfig(sdkConfig, func(o *sqs.Options) {
+		if env == "development" || env == "dev" {
+			o.BaseEndpoint = aws.String("http://localhost:4566")
+		}
+	}), nil
 }
 
 func (q *Queue) CreateQueue(ctx context.Context, queueName string) error {

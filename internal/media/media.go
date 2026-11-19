@@ -37,7 +37,7 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 	}
 	slog.Info(fmt.Sprintf("time taken to download object %s", time.Since(currentTime)))
 	// Get video metadata
-	metadata, err := Probe(ctx, rawPath)
+	videoMetadata, audioMetadata, err := Probe(ctx, rawPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to probe video: %w", err)
 	}
@@ -52,7 +52,7 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 		return nil, fmt.Errorf("failed to extract thumbnail: %w", err)
 	}
 
-	if err := TranscodeHLS(ctx, rawPath, outputDir, metadata); err != nil {
+	if err := TranscodeHLS(ctx, rawPath, outputDir, videoMetadata, audioMetadata); err != nil {
 		return nil, fmt.Errorf("failed to transcode hls: %w", err)
 	}
 
@@ -68,62 +68,5 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 	}
 	slog.Info("Delete the original video", "video id ", videoId)
 
-	return metadata, nil
-}
-
-func (s *Media) GetVideoMetadata(ctx context.Context, videoId string) (*VideoMetadata, error) {
-	localPath := filepath.Join(os.TempDir(), videoId+".mp4")
-
-	err := s.storage.DownloadObject(ctx, videoId, localPath)
-
-	if err != nil {
-		return nil, err
-	}
-
-	metadata, err := Probe(ctx, localPath)
-
-	if err != nil {
-		return nil, err
-	}
-	return metadata, nil
-}
-
-func (s *Media) GetVideoThumbnail(ctx context.Context, videoId string) error {
-	localPath := filepath.Join(os.TempDir(), videoId+".mp4")
-
-	err := s.storage.DownloadObject(ctx, videoId, localPath)
-
-	if err != nil {
-		return err
-	}
-
-	thumbnailPath := filepath.Join(os.TempDir(), videoId+".jpg")
-
-	err = ExtractThumbnail(ctx, localPath, thumbnailPath)
-
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (s *Media) TranscodeHLS(ctx context.Context, videoId string, metadata *VideoMetadata) error {
-	localPath := filepath.Join(os.TempDir(), videoId+".mp4")
-
-	err := s.storage.DownloadObject(ctx, videoId, localPath)
-
-	if err != nil {
-		return err
-	}
-
-	hlsPath := filepath.Join(os.TempDir(), videoId+".m3u8")
-
-	err = TranscodeHLS(ctx, localPath, hlsPath, metadata)
-
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return videoMetadata, nil
 }
