@@ -313,3 +313,30 @@ func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId st
 
 	return nil
 }
+
+func (vs *VideoService) DeleteVideo(ctx context.Context, id string) error {
+	err := vs.videoRepo.DeleteVideo(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	// Clear cache
+	err = vs.cache.Delete(ctx, constants.VideoKey(id))
+
+	if err != nil {
+		return err
+	}
+
+	err = vs.cache.Delete(ctx, string(constants.VideosCacheKey))
+
+	if err != nil {
+		return err
+	}
+	dir := "hls/" + id
+
+	err = vs.storage.DeleteObjects(ctx, dir)
+	if err != nil {
+		return err
+	}
+	return nil
+}

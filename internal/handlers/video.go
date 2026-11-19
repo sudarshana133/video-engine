@@ -39,6 +39,7 @@ func (vh *VideoHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middl
 	mux.HandleFunc("POST /v1/videos/{id}/upload/initiate", authMiddleware.RequireAuthFunc(vh.InitiateVideoUpload))
 	mux.HandleFunc("POST /v1/videos/{id}/upload/part-urls", authMiddleware.RequireAuthFunc(vh.GetPartUrls))
 	mux.HandleFunc("POST /v1/videos/{id}/upload/complete", authMiddleware.RequireAuthFunc(vh.CompleteMultiPartUpload))
+	mux.HandleFunc("DELETE /v1/videos/{id}/delete", authMiddleware.RequireAuthFunc(vh.DeleteVideo))
 }
 
 func (vh *VideoHandler) GetGenres(w http.ResponseWriter, r *http.Request) {
@@ -337,4 +338,15 @@ func (vh *VideoHandler) CompleteMultiPartUpload(w http.ResponseWriter, r *http.R
 	response.WriteJson(w, http.StatusOK, map[string]string{
 		"message": "complete upload",
 	})
+}
+
+func (vh *VideoHandler) DeleteVideo(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	if id == "" {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("invalid id")))
+		return
+	}
+
+	vh.videoService.DeleteVideo(r.Context(), id)
 }

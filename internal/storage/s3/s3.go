@@ -2,6 +2,7 @@ package s3
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -298,4 +299,39 @@ func (r *StorageRepository) DeleteObject(ctx context.Context, key string) error 
 		Bucket: aws.String(r.bucketName),
 	})
 	return err
+}
+
+func (r *StorageRepository) DeleteObjects(ctx context.Context, prefix string) error {
+	paginator := s3.NewListObjectsV2Paginator(r.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(r.bucketName),
+		Prefix: aws.String(prefix),
+	})
+
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return fmt.Errorf("list objects: %w", err)
+		}
+		if len(page.Contents) == 0 {
+			continue
+		}
+		objects := make([]awsTypes.ObjectIdentifier, 0, len(page.Contents))
+
+		for _, obj := range page.Contents {
+			objects = append(objects, awsTypes.ObjectIdentifier{
+				Key: obj.Key,
+			})
+		}
+		_, err = r.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(r.bucketName),
+			Delete: &awsTypes.Delete{
+				Objects: objects,
+				Quiet:   aws.Bool(true),
+			},
+		})
+		if err != nil {
+			return fmt.Errorf("failed to delete objects: %w", err)
+		}
+	}
+	return nil
 }

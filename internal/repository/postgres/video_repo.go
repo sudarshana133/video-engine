@@ -406,3 +406,12 @@ func (vh *VideoRepository) UpdateVideoUploadStatus(ctx context.Context, uploadId
 	}
 	return nil
 }
+
+func (vh *VideoRepository) DeleteVideo(ctx context.Context, id string) error {
+	query := `
+		DELETE FROM videos
+		WHERE id=$1
+	`
+	_, err := vh.db.QueryContext(ctx, query, id)
+	return err
+}

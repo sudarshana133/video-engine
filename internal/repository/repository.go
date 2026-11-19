@@ -26,4 +26,5 @@ type VideoRepository interface {
 	CreateUploadEntry(ctx context.Context, videoId string, uploadRes *types.InitiateVideoUploadRes, fileSize int) error
 	CheckUploadEntry(ctx context.Context, uploadId string) (string, int, error)
 	UpdateVideoUploadStatus(ctx context.Context, uploadId string, status types.VideoUploadStatus) error
+	DeleteVideo(ctx context.Context, id string) error
 }
