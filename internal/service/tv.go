@@ -48,3 +48,24 @@ func (tvs *TvService) GetTvShows(ctx context.Context) ([]*types.TvShow, error) {
 		return tvs.tvRepo.GetTvShows(ctx)
 	})
 }
+
+func (tvs *TvService) CreateSeason(ctx context.Context, seriesId string, newTvSeason *types.CreateSeasonRequest) (*types.CreateSeasonResponse, error) {
+	res, err := tvs.tvRepo.CreateTvSeason(ctx, seriesId, newTvSeason)
+	if err != nil {
+		tvs.logger.Error("failed to create tv series", "title", newTvSeason.Name, "error", err)
+		return nil, fmt.Errorf("failed to created tv show")
+	}
+
+	// Invalidate the tv shows cache
+	err = tvs.cache.Delete(ctx, string(constants.SeriesCacheKey))
+	if err != nil {
+		tvs.logger.Error("failed to invaidate cache", "title", newTvSeason.Name, "error", err)
+	}
+
+	err = tvs.cache.Delete(ctx, constants.SeasonKey(seriesId))
+
+	if err != nil {
+		tvs.logger.Error("failed to invaidate cache", "title", newTvSeason.Name, "error", err)
+	}
+	return res, nil
+}

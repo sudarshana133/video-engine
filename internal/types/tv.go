@@ -1,8 +1,8 @@
 package types
 
 type CreateSeriesRequest struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name        string `json:"name" validate:"required"`
+	Description string `json:"description" validate:"required"`
 }
 
 type CreateSeriesResponse struct {
@@ -15,4 +15,16 @@ type TvShow struct {
 	Id          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+}
+
+type CreateSeasonRequest struct {
+	Name        string `json:"name" validate:"required"`
+	ReleaseYear int    `json:"release_year" validate:"required"`
+}
+
+type CreateSeasonResponse struct {
+	Id          string `json:"id"`
+	Name        string `json:"name"`
+	ReleaseYear int    `json:"release_year"`
+	SeriesId    string `json:"series_id"`
 }

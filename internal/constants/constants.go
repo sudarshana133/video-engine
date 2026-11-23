@@ -16,3 +16,7 @@ func VideoKey(id string) string {
 const (
 	SeriesCacheKey CacheKeys = "series"
 )
+
+func SeasonKey(id string) string {
+	return fmt.Sprintf("season:%s", id)
+}

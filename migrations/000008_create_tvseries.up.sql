@@ -7,7 +7,7 @@ CREATE TABLE series (
 -- Link season to series -> 1 series to many seasons
 CREATE TABLE seasons (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid (),
-    name TEXT NOT NULL,
+    name TEXT NOT NULL UNIQUE,
     series_id UUID NOT NULL REFERENCES series (id) ON DELETE CASCADE,
     release_year INT NOT NULL
 );

@@ -61,3 +61,20 @@ func (tv *TvRepository) GetTvShows(ctx context.Context) ([]*types.TvShow, error)
 	}
 	return tvShows, nil
 }
+
+func (tv *TvRepository) CreateTvSeason(ctx context.Context, seriesId string, newTvSeason *types.CreateSeasonRequest) (*types.CreateSeasonResponse, error) {
+	query := `
+		INSERT INTO seasons (name, series_id, release_year)
+		VALUES ($1,$2,$3)
+		RETURNING id, name, series_id, release_year
+	`
+
+	var res types.CreateSeasonResponse
+	err := tv.db.QueryRowContext(ctx, query, newTvSeason.Name, seriesId, newTvSeason.ReleaseYear).Scan(&res.Id, &res.Name, &res.SeriesId, &res.ReleaseYear)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &res, nil
+}

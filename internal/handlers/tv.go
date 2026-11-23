@@ -30,6 +30,7 @@ func (tvh *TvHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middlew
 
 	// Protected routes
 	mux.HandleFunc("POST /v1/series", authMiddleware.RequireAuthFunc(tvh.CreateTvSeries))
+	mux.HandleFunc("POST /v1/series/{id}/seasons", authMiddleware.RequireAuthFunc(tvh.CreateTvShowSeason))
 }
 
 func (tvh *TvHandler) CreateTvSeries(w http.ResponseWriter, r *http.Request) {
@@ -71,4 +72,40 @@ func (tvh *TvHandler) GetTvShows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.WriteJson(w, http.StatusOK, tvShows)
+}
+
+func (tvh *TvHandler) CreateTvShowSeason(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("series id required")))
+		return
+	}
+
+	var newTvSeason types.CreateSeasonRequest
+
+	err := json.NewDecoder(r.Body).Decode(&newTvSeason)
+
+	if errors.Is(err, io.EOF) {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+		return
+	}
+
+	if err != nil {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+		return
+	}
+
+	if err := validator.New().Struct(newTvSeason); err != nil {
+		validationErrs := err.(validator.ValidationErrors)
+		response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validationErrs))
+		return
+	}
+
+	res, err := tvh.tvService.CreateSeason(r.Context(), id, &newTvSeason)
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusOK, res)
 }

@@ -142,11 +142,11 @@ Fetches series details including all its seasons and episode summaries.
 
 #### 4. `POST /v1/series/{id}/seasons` (Protected, Admin)
 
-- [ ] Handler & route registration: `POST /v1/series/{id}/seasons`
-- [ ] Request body validation (`CreateSeasonRequest`)
-- [ ] Validate parent series exists
-- [ ] Repository insert query into `seasons` table
-- [ ] Invalidate series cache (`catalog:series:{id}`)
+- [x] Handler & route registration: `POST /v1/series/{id}/seasons`
+- [x] Request body validation (`CreateSeasonRequest`)
+- [x] Validate parent series exists
+- [x] Repository insert query into `seasons` table
+- [x] Invalidate series cache (`catalog:series:{id}`)
 
 Adds a new season under a given series.
 
