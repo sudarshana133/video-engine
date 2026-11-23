@@ -28,3 +28,7 @@ type VideoRepository interface {
 	UpdateVideoUploadStatus(ctx context.Context, uploadId string, status types.VideoUploadStatus) error
 	DeleteVideo(ctx context.Context, id string) error
 }
+
+type TvRepository interface {
+	CreateTvSeries(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error)
+}

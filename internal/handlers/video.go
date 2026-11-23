@@ -15,10 +15,10 @@ import (
 )
 
 type VideoHandler struct {
-	videoService service.VideoService
+	videoService *service.VideoService
 }
 
-func NewVideoHandler(videoService service.VideoService) *VideoHandler {
+func NewVideoHandler(videoService *service.VideoService) *VideoHandler {
 	return &VideoHandler{
 		videoService: videoService,
 	}

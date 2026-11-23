@@ -12,3 +12,7 @@ const (
 func VideoKey(id string) string {
 	return fmt.Sprintf("video:%s", id)
 }
+
+const (
+	SeriesCacheKey CacheKeys = "series"
+)

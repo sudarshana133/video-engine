@@ -98,8 +98,14 @@ func main() {
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
 	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue, cfg.Aws.CdnBaseUrl, redisCache, logger)
-	videoHandler := handlers.NewVideoHandler(*videoService)
+	videoHandler := handlers.NewVideoHandler(videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
+
+	// Tv Shows
+	tvRepo := postgres.NewTvRepository(db)
+	tvService := service.NewTvService(tvRepo, logger, redisCache)
+	tvHandler := handlers.NewTvHandler(tvService)
+	tvHandler.RegisterRoutes(mux, authMiddleware)
 
 	port := cfg.PORT
 

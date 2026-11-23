@@ -1,0 +1,5 @@
+ALTER TABLE videos DROP COLUMN IF EXISTS season_id;
+
+DROP TABLE IF EXISTS seasons;
+
+DROP TABLE IF EXISTS series;

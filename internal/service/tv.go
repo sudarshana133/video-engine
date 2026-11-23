@@ -1,0 +1,41 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	"github.com/sudarshana133/video-engine/internal/cache"
+	"github.com/sudarshana133/video-engine/internal/constants"
+	"github.com/sudarshana133/video-engine/internal/repository"
+	"github.com/sudarshana133/video-engine/internal/types"
+)
+
+type TvService struct {
+	tvRepo repository.TvRepository
+	logger *slog.Logger
+	cache  cache.Cache
+}
+
+func NewTvService(tvRepo repository.TvRepository, logger *slog.Logger, cache cache.Cache) *TvService {
+	return &TvService{
+		tvRepo: tvRepo,
+		logger: logger,
+		cache:  cache,
+	}
+}
+
+func (tvs *TvService) CreateTvSeries(ctx context.Context, newTvShow *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error) {
+	res, err := tvs.tvRepo.CreateTvSeries(ctx, newTvShow)
+	if err != nil {
+		tvs.logger.Error("failed to create tv series", "title", newTvShow.Name, "description", newTvShow.Description, "error", err)
+		return nil, fmt.Errorf("failed to created tv show")
+	}
+	// Invalidate the tv shows cache
+	err = tvs.cache.Delete(ctx, string(constants.SeriesCacheKey))
+
+	if err != nil {
+		tvs.logger.Error("failed to invaidate cache", "title", newTvShow.Name, "description", newTvShow.Description, "error", err)
+	}
+	return res, nil
+}
