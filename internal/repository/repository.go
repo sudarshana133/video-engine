@@ -30,5 +30,6 @@ type VideoRepository interface {
 }
 
 type TvRepository interface {
-	CreateTvSeries(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error)
+	CreateTvShow(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error)
+	GetTvShows(ctx context.Context) ([]*types.TvShow, error)
 }

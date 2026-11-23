@@ -85,9 +85,9 @@ Creates a new TV series.
 
 #### 2. `GET /v1/series` (Public)
 
-- [ ] Handler & route registration: `GET /v1/series`
-- [ ] Repository query `SELECT id, name, description FROM series`
-- [ ] Redis caching layer (`catalog:series` key)
+- [x] Handler & route registration: `GET /v1/series`
+- [x] Repository query `SELECT id, name, description FROM series`
+- [x] Redis caching layer (`catalog:series` key)
 
 Lists all series (with optional search/pagination).
 

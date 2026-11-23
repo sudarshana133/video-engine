@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/sudarshana133/video-engine/internal/cache"
 	"github.com/sudarshana133/video-engine/internal/constants"
@@ -26,7 +27,7 @@ func NewTvService(tvRepo repository.TvRepository, logger *slog.Logger, cache cac
 }
 
 func (tvs *TvService) CreateTvSeries(ctx context.Context, newTvShow *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error) {
-	res, err := tvs.tvRepo.CreateTvSeries(ctx, newTvShow)
+	res, err := tvs.tvRepo.CreateTvShow(ctx, newTvShow)
 	if err != nil {
 		tvs.logger.Error("failed to create tv series", "title", newTvShow.Name, "description", newTvShow.Description, "error", err)
 		return nil, fmt.Errorf("failed to created tv show")
@@ -38,4 +39,12 @@ func (tvs *TvService) CreateTvSeries(ctx context.Context, newTvShow *types.Creat
 		tvs.logger.Error("failed to invaidate cache", "title", newTvShow.Name, "description", newTvShow.Description, "error", err)
 	}
 	return res, nil
+}
+
+func (tvs *TvService) GetTvShows(ctx context.Context) ([]*types.TvShow, error) {
+	key := string(constants.SeriesCacheKey)
+
+	return cache.GetOrSet(ctx, tvs.cache, key, time.Hour*24, func(ctx context.Context) ([]*types.TvShow, error) {
+		return tvs.tvRepo.GetTvShows(ctx)
+	})
 }

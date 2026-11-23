@@ -25,6 +25,9 @@ func NewTvHandler(tvService *service.TvService) *TvHandler {
 }
 
 func (tvh *TvHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middleware.AuthMiddleware) {
+	// Public routes
+	mux.HandleFunc("GET /v1/series", tvh.GetTvShows)
+
 	// Protected routes
 	mux.HandleFunc("POST /v1/series", authMiddleware.RequireAuthFunc(tvh.CreateTvSeries))
 }
@@ -59,4 +62,13 @@ func (tvh *TvHandler) CreateTvSeries(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.WriteJson(w, http.StatusCreated, tvShow)
+}
+
+func (tvh *TvHandler) GetTvShows(w http.ResponseWriter, r *http.Request) {
+	tvShows, err := tvh.tvService.GetTvShows(r.Context())
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+	response.WriteJson(w, http.StatusOK, tvShows)
 }

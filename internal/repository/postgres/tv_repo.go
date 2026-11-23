@@ -17,7 +17,7 @@ func NewTvRepository(db *sql.DB) *TvRepository {
 	}
 }
 
-func (tv *TvRepository) CreateTvSeries(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error) {
+func (tv *TvRepository) CreateTvShow(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error) {
 	query := `
 		INSERT INTO series (name, description)
 		VALUES ($1,$2)
@@ -32,4 +32,32 @@ func (tv *TvRepository) CreateTvSeries(ctx context.Context, newTvSeries *types.C
 	}
 
 	return &response, nil
+}
+
+func (tv *TvRepository) GetTvShows(ctx context.Context) ([]*types.TvShow, error) {
+	query := `
+		SELECT id, name, description
+		FROM series
+	`
+	rows, err := tv.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tvShows []*types.TvShow
+
+	for rows.Next() {
+		var tvShow types.TvShow
+
+		if err := rows.Scan(&tvShow.Id, &tvShow.Name, &tvShow.Description); err != nil {
+			return nil, err
+		}
+		tvShows = append(tvShows, &tvShow)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return tvShows, nil
 }
