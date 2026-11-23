@@ -3,7 +3,6 @@ package s3
 import (
 	"context"
 	"fmt"
-	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	awsTypes "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go/middleware"
@@ -85,17 +85,6 @@ func (r *StorageRepository) CheckObjectExists(ctx context.Context, key string) (
 }
 
 func (r *StorageRepository) DownloadObject(ctx context.Context, key string, localPath string) error {
-	obj, err := r.client.GetObject(ctx, &s3.GetObjectInput{
-		Bucket: aws.String(r.bucketName),
-		Key:    aws.String(key),
-	})
-
-	if err != nil {
-		return err
-	}
-
-	defer obj.Body.Close()
-
 	if err := os.MkdirAll(filepath.Dir(localPath), 0755); err != nil {
 		return err
 	}
@@ -106,11 +95,22 @@ func (r *StorageRepository) DownloadObject(ctx context.Context, key string, loca
 	}
 	defer file.Close()
 
-	_, err = io.Copy(file, obj.Body)
+	// Initialize the transfermanager client
+	tmClient := transfermanager.New(r.client, func(o *transfermanager.Options) {
+		o.PartSizeBytes = 100 * 1024 * 1024
+		o.Concurrency = 20
+	})
+
+	_, err = tmClient.DownloadObject(ctx, &transfermanager.DownloadObjectInput{
+		Bucket:   aws.String(r.bucketName),
+		Key:      aws.String(key),
+		WriterAt: file,
+	})
+
 	if err != nil {
+		_ = os.Remove(localPath)
 		return err
 	}
-
 	return nil
 }
 
@@ -151,11 +151,11 @@ func getFileTypeAndCacheControl(path string) (string, string) {
 	var cacheControl string
 	switch filepath.Ext(path) {
 	case ".ts":
-		cacheControl = "public, max-age=31536000, immutable" // 1 year (immutable segments)
+		cacheControl = "public, max-age=604800, immutable" // 7 days (immutable segments)
 	case ".m3u8":
-		cacheControl = "public, max-age=86400" // 24 hours (VOD playlists)
+		cacheControl = "public, max-age=3600" // 1 hour (VOD playlists)
 	case ".jpg", ".jpeg":
-		cacheControl = "public, max-age=2592000" // 30 days (posters)
+		cacheControl = "public, max-age=86400" // 1 day (posters)
 	}
 	return contentType, cacheControl
 }

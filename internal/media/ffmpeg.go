@@ -79,10 +79,19 @@ func buildHLSArgs(profiles []HLSProfile, inputPath string, outputDir string, vid
 	}
 
 	// Shared codec & pixel format settings
-	args = append(args, "-c:v", videoEncoder, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k")
+	args = append(args,
+		"-c:v", videoEncoder,
+		"-profile:v", "high",
+		"-pix_fmt", "yuv420p",
+		"-force_key_frames", "expr:gte(t,n_forced*5)",
+		"-c:a", "aac",
+		"-b:a", "192k",
+		"-ac", "2", // Forces 2 channel audio stream
+		"-ar", "48000", // Standardize sample rate across all audio tracks
+	)
 
 	if videoEncoder == "libx264" {
-		args = append(args, "-preset", "fast")
+		args = append(args, "-preset", "medium", "-sc_threshold", "0")
 	}
 
 	var streamMaps []string
