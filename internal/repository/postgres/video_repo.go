@@ -91,14 +91,14 @@ func (vh *VideoRepository) CreateVideo(ctx context.Context, newVideo *types.Crea
 
 	// Insert into Videos Table
 	videoQuery := `
-		INSERT INTO videos (title, description, release_year, duration_seconds, video_type, status)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, title, description, release_year, duration_seconds, video_type, status, created_at, updated_at
+		INSERT INTO videos (title, description, release_year, duration_seconds, video_type, status, season_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, title, description, release_year, duration_seconds, video_type, status, created_at, updated_at, season_id
 	`
 
 	var video types.VideoResponse
 
-	err = tx.QueryRowContext(ctx, videoQuery, &newVideo.Title, &newVideo.Description, &newVideo.ReleaseYear, &newVideo.DurationSeconds, &newVideo.VideoType, &newVideo.Status).Scan(&video.ID, &video.Title, &video.Description, &video.ReleaseYear, &video.DurationSeconds, &video.VideoType, &video.Status, &video.CreatedAt, &video.UpdatedAt)
+	err = tx.QueryRowContext(ctx, videoQuery, &newVideo.Title, &newVideo.Description, &newVideo.ReleaseYear, &newVideo.DurationSeconds, &newVideo.VideoType, &newVideo.Status, &newVideo.SeasonId).Scan(&video.ID, &video.Title, &video.Description, &video.ReleaseYear, &video.DurationSeconds, &video.VideoType, &video.Status, &video.CreatedAt, &video.UpdatedAt, &video.SeasonId)
 
 	if err != nil {
 		return nil, err

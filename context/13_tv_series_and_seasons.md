@@ -192,11 +192,11 @@ Fetches a single season and its list of episode videos.
 
 #### 6. `POST /v1/videos` (Protected, Admin - _Updated_)
 
-- [ ] Update `CreateVideoRequest` struct with `SeasonID *string`
-- [ ] Update `VideoResponse` struct with `SeasonID *string`
-- [ ] Update `INSERT INTO videos` query to store `season_id`
-- [ ] If `season_id` is provided, validate foreign key in `seasons` table and set `video_type = 'tv'`
-- [ ] Invalidate cache for parent season/series
+- [x] Update `CreateVideoRequest` struct with `SeasonID *string`
+- [x] Update `VideoResponse` struct with `SeasonID *string`
+- [x] Update `INSERT INTO videos` query to store `season_id`
+- [x] If `season_id` is provided, validate foreign key in `seasons` table and set `video_type = 'tv'`
+- [x] Invalidate cache for parent season/series
 
 When creating an episode, reuse `POST /v1/videos` by providing `video_type: "tv"` and `season_id`.
 

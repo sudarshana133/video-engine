@@ -63,6 +63,7 @@ type CreateVideoRequest struct {
 	VideoType       VideoType `json:"video_type"`
 	Status          Status    `json:"status" validate:"required"`
 	Genre_IDs       []string  `json:"genre_ids" validate:"required"`
+	SeasonId        *string   `json:"season_id"`
 }
 
 type VideoResponse struct {
@@ -77,6 +78,7 @@ type VideoResponse struct {
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 	Genres          []Genre   `json:"genres"`
+	SeasonId        *string   `json:"season_id"`
 }
 
 type StreamResponse struct {

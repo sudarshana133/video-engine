@@ -62,9 +62,14 @@ func (vs *VideoService) CreateGenre(ctx context.Context, newGenre *types.CreateG
 }
 
 func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateVideoRequest) (*types.VideoResponse, error) {
-	if newVideo.VideoType == "" {
+	if newVideo.VideoType == "" && newVideo.SeasonId == nil {
 		newVideo.VideoType = "movie"
 	}
+
+	if newVideo.SeasonId != nil {
+		newVideo.VideoType = "tv"
+	}
+
 	video, err := vs.videoRepo.CreateVideo(ctx, newVideo)
 
 	if err != nil {
@@ -78,6 +83,21 @@ func (vs *VideoService) CreateVideo(ctx context.Context, newVideo *types.CreateV
 	if err != nil {
 		slog.Error("Failed to invalidate videos cache", "error", err)
 	}
+
+	// Invalidate cache for tv shows and seasons
+	if newVideo.SeasonId != nil {
+		err = vs.cache.Delete(ctx, constants.SeasonKey(*newVideo.SeasonId))
+		if err != nil {
+			slog.Error("Failed to invalidate season cache", "error", err)
+		}
+
+		err = vs.cache.Delete(ctx, string(constants.SeriesCacheKey))
+
+		if err != nil {
+			slog.Error("failed to invalidate tv show cache", "error", err)
+		}
+	}
+
 	return video, nil
 }
 
