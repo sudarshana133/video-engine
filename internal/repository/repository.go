@@ -20,13 +20,13 @@ type VideoRepository interface {
 	GetVideoByID(ctx context.Context, id string) (*types.VideoResponse, error)
 	GetUploadUrl(ctx context.Context, videoId string) (string, error)
 	UpdateVideoStatus(ctx context.Context, videoID string, raw_file_key string, file_size int64) error
-	UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) error
+	UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) (*string, error)
 	GetStreamInfo(ctx context.Context, videoId string, userId string) (*types.StreamResponse, error)
 	UpdateVideoProgress(ctx context.Context, videoId string, userId string, progress_seconds int) (*types.UpdateProgressResponse, error)
 	CreateUploadEntry(ctx context.Context, videoId string, uploadRes *types.InitiateVideoUploadRes, fileSize int) error
 	CheckUploadEntry(ctx context.Context, uploadId string) (string, int, error)
 	UpdateVideoUploadStatus(ctx context.Context, uploadId string, status types.VideoUploadStatus) error
-	DeleteVideo(ctx context.Context, id string) error
+	DeleteVideo(ctx context.Context, id string) (*string, error)
 }
 
 type TvRepository interface {

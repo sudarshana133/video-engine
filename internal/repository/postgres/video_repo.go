@@ -288,15 +288,20 @@ func (vh *VideoRepository) UpdateVideoStatus(ctx context.Context, videoID string
 	return nil
 }
 
-func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) error {
+func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId string, durationSeconds int, thumbnailUrl string, streamUrl string) (*string, error) {
 	query := `
 		UPDATE videos
 		SET status = 'published', duration_seconds = $2, thumbnail_url = $3, stream_url = $4
 		WHERE id = $1
+		RETURNING season_id
 		`
 
-	_, err := vh.db.ExecContext(ctx, query, videoId, durationSeconds, thumbnailUrl, streamUrl)
-	return err
+	var seasonID *string
+	err := vh.db.QueryRowContext(ctx, query, videoId, durationSeconds, thumbnailUrl, streamUrl).Scan(&seasonID)
+	if err != nil {
+		return nil, err
+	}
+	return seasonID, nil
 }
 
 func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string, userId string) (*types.StreamResponse, error) {
@@ -407,11 +412,16 @@ func (vh *VideoRepository) UpdateVideoUploadStatus(ctx context.Context, uploadId
 	return nil
 }
 
-func (vh *VideoRepository) DeleteVideo(ctx context.Context, id string) error {
+func (vh *VideoRepository) DeleteVideo(ctx context.Context, id string) (*string, error) {
 	query := `
 		DELETE FROM videos
 		WHERE id=$1
+		RETURNING season_id
 	`
-	_, err := vh.db.QueryContext(ctx, query, id)
-	return err
+	var seasonID *string
+	err := vh.db.QueryRowContext(ctx, query, id).Scan(&seasonID)
+	if err != nil {
+		return nil, err
+	}
+	return seasonID, nil
 }

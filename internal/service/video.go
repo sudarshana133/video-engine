@@ -335,7 +335,7 @@ func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId st
 }
 
 func (vs *VideoService) DeleteVideo(ctx context.Context, id string) error {
-	err := vs.videoRepo.DeleteVideo(ctx, id)
+	seasonID, err := vs.videoRepo.DeleteVideo(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -352,6 +352,13 @@ func (vs *VideoService) DeleteVideo(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+
+	if seasonID != nil {
+		if err := vs.cache.Delete(ctx, constants.SeasonKey(*seasonID)); err != nil {
+			slog.Error("Failed to invalidate season cache", "error", err)
+		}
+	}
+
 	dir := "hls/" + id
 
 	err = vs.storage.DeleteObjects(ctx, dir)

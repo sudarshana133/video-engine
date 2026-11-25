@@ -109,7 +109,7 @@ func (tvh *TvHandler) CreateTvShowSeason(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	response.WriteJson(w, http.StatusOK, res)
+	response.WriteJson(w, http.StatusCreated, res)
 }
 
 func (tvh *TvHandler) GetTvSeason(w http.ResponseWriter, r *http.Request) {

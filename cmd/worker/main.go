@@ -95,7 +95,7 @@ func main() {
 
 			logger.Info(fmt.Sprintf("stream info generated in %s", time.Since(curTime)))
 
-			err = videoRepo.UpdateVideoPublished(ctx, videoId, int(metadata.Duration), thumnailUrl, streamUrl)
+			seasonID, err := videoRepo.UpdateVideoPublished(ctx, videoId, int(metadata.Duration), thumnailUrl, streamUrl)
 
 			if err != nil {
 				logger.Error("Failed to update video published", "error", err)
@@ -115,6 +115,12 @@ func main() {
 			if err != nil {
 				logger.Error(fmt.Sprintf("videos cache clear error %v", err))
 				continue
+			}
+
+			if seasonID != nil {
+				if err := redisCache.Delete(ctx, constants.SeasonKey(*seasonID)); err != nil {
+					logger.Error("Failed to clear season cache", "seasonId", *seasonID, "error", err)
+				}
 			}
 
 			logger.Info("cache cleared successfully")
