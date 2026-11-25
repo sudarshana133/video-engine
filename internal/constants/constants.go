@@ -18,5 +18,5 @@ const (
 )
 
 func SeasonKey(id string) string {
-	return fmt.Sprintf("season:%s", id)
+	return fmt.Sprintf("seasons:%s", id)
 }

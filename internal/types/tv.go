@@ -28,3 +28,11 @@ type CreateSeasonResponse struct {
 	ReleaseYear int    `json:"release_year"`
 	SeriesId    string `json:"series_id"`
 }
+
+type TvSeason struct {
+	Id          string           `json:"id"`
+	Name        string           `json:"name"`
+	ReleaseYear int              `json:"release_year"`
+	SeriesId    string           `json:"series_id"`
+	Episodes    []*VideoResponse `json:"episodes"`
+}

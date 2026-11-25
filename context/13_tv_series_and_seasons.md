@@ -105,11 +105,11 @@ Lists all series (with optional search/pagination).
 #### 3. `GET /v1/series/{id}` (Public)
 
 - [ ] Handler & route registration: `GET /v1/series/{id}`
-- [ ] Repository query to fetch series by ID, its seasons, and episodes
-- [ ] Format nested response structure (`SeriesDetailResponse`)
+- [ ] Repository query to fetch series by ID along with its list of seasons (without episodes)
+- [ ] Format response structure (`SeriesDetailResponse` with season metadata)
 - [ ] Redis caching layer (`catalog:series:{id}`)
 
-Fetches series details including all its seasons and episode summaries.
+Fetches series details including only its season summaries (IDs, names, release years). Episodes are loaded on-demand per season via `GET /v1/seasons/{id}`.
 
 - **Response `200 OK`**:
   ```json
@@ -121,16 +121,12 @@ Fetches series details including all its seasons and episode summaries.
       {
         "id": "uuid-season-1",
         "name": "Season 1",
-        "release_year": 2008,
-        "episodes": [
-          {
-            "id": "uuid-video-ep1",
-            "title": "Pilot",
-            "duration_seconds": 3480,
-            "status": "published",
-            "thumbnail_url": "https://..."
-          }
-        ]
+        "release_year": 2008
+      },
+      {
+        "id": "uuid-season-2",
+        "name": "Season 2",
+        "release_year": 2009
       }
     ]
   }
@@ -169,9 +165,9 @@ Adds a new season under a given series.
 
 #### 5. `GET /v1/seasons/{id}` (Public)
 
-- [ ] Handler & route registration: `GET /v1/seasons/{id}`
-- [ ] Repository query to fetch season info and related episodes from `videos`
-- [ ] Return populated `SeasonWithEpisodes` response
+- [x] Handler & route registration: `GET /v1/seasons/{id}`
+- [x] Repository query to fetch season info and related episodes from `videos`
+- [x] Return populated `SeasonWithEpisodes` response
 
 Fetches a single season and its list of episode videos.
 
@@ -287,14 +283,15 @@ type CreateSeasonRequest struct {
     ReleaseYear int    `json:"release_year" validate:"required"`
 }
 
-type SeasonWithEpisodes struct {
-    Season
-    Episodes []*VideoResponse `json:"episodes"`
+type SeasonSummary struct {
+    ID          string `json:"id"`
+    Name        string `json:"name"`
+    ReleaseYear int    `json:"release_year"`
 }
 
 type SeriesDetailResponse struct {
     Series
-    Seasons []*SeasonWithEpisodes `json:"seasons"`
+    Seasons []*SeasonSummary `json:"seasons"`
 }
 ```
 

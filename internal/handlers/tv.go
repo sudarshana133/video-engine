@@ -27,6 +27,7 @@ func NewTvHandler(tvService *service.TvService) *TvHandler {
 func (tvh *TvHandler) RegisterRoutes(mux *http.ServeMux, authMiddleware *middleware.AuthMiddleware) {
 	// Public routes
 	mux.HandleFunc("GET /v1/series", tvh.GetTvShows)
+	mux.HandleFunc("GET /v1/seasons/{id}", tvh.GetTvSeason)
 
 	// Protected routes
 	mux.HandleFunc("POST /v1/series", authMiddleware.RequireAuthFunc(tvh.CreateTvSeries))
@@ -102,6 +103,24 @@ func (tvh *TvHandler) CreateTvShowSeason(w http.ResponseWriter, r *http.Request)
 	}
 
 	res, err := tvh.tvService.CreateSeason(r.Context(), id, &newTvSeason)
+	if err != nil {
+		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
+		return
+	}
+
+	response.WriteJson(w, http.StatusOK, res)
+}
+
+func (tvh *TvHandler) GetTvSeason(w http.ResponseWriter, r *http.Request) {
+	seasonId := r.PathValue("id")
+
+	if seasonId == "" {
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("series id required")))
+		return
+	}
+
+	res, err := tvh.tvService.GetSeason(r.Context(), seasonId)
+
 	if err != nil {
 		response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
 		return

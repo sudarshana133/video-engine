@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 
 	"github.com/sudarshana133/video-engine/internal/types"
 )
@@ -74,6 +75,51 @@ func (tv *TvRepository) CreateTvSeason(ctx context.Context, seriesId string, new
 
 	if err != nil {
 		return nil, err
+	}
+
+	return &res, nil
+}
+
+func (tv *TvRepository) GetSeason(ctx context.Context, seasonId string) (*types.TvSeason, error) {
+	query := `
+		SELECT
+			s.id,
+			s.name,
+			s.series_id,
+			s.release_year,
+			COALESCE(
+				JSON_AGG(
+					json_build_object(
+						'id', v.id,
+						'title', v.title,
+						'description', v.description,
+						'release_year', v.release_year,
+						'duration_seconds', v.duration_seconds,
+						'video_type', v.video_type,
+						'status', v.status,
+						'thumbnail_url', v.thumbnail_url,
+						'created_at', v.created_at AT TIME ZONE 'UTC',
+						'updated_at', v.updated_at AT TIME ZONE 'UTC'
+					)
+				) FILTER (WHERE v.id IS NOT NULL),
+				'[]'::json
+			) AS episodes
+		FROM seasons s
+		LEFT JOIN videos v ON v.season_id = s.id
+		WHERE s.id = $1
+		GROUP BY s.id, s.name, s.series_id, s.release_year
+	`
+
+	var res types.TvSeason
+	var episodesJSON []byte
+	if err := tv.db.QueryRowContext(ctx, query, seasonId).Scan(&res.Id, &res.Name, &res.SeriesId, &res.ReleaseYear, &episodesJSON); err != nil {
+		return nil, err
+	}
+
+	if len(episodesJSON) > 0 {
+		if err := json.Unmarshal(episodesJSON, &res.Episodes); err != nil {
+			return nil, err
+		}
 	}
 
 	return &res, nil

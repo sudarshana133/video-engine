@@ -33,4 +33,5 @@ type TvRepository interface {
 	CreateTvShow(ctx context.Context, newTvSeries *types.CreateSeriesRequest) (*types.CreateSeriesResponse, error)
 	GetTvShows(ctx context.Context) ([]*types.TvShow, error)
 	CreateTvSeason(ctx context.Context, seriesId string, newTvSeason *types.CreateSeasonRequest) (*types.CreateSeasonResponse, error)
+	GetSeason(ctx context.Context, seasonId string) (*types.TvSeason, error)
 }

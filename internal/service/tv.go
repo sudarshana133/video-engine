@@ -69,3 +69,11 @@ func (tvs *TvService) CreateSeason(ctx context.Context, seriesId string, newTvSe
 	}
 	return res, nil
 }
+
+func (tvs *TvService) GetSeason(ctx context.Context, seasonId string) (*types.TvSeason, error) {
+	key := constants.SeasonKey(seasonId)
+
+	return cache.GetOrSet(ctx, tvs.cache, key, time.Hour*24, func(ctx context.Context) (*types.TvSeason, error) {
+		return tvs.tvRepo.GetSeason(ctx, seasonId)
+	})
+}
