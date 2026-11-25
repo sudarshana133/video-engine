@@ -104,10 +104,10 @@ Lists all series (with optional search/pagination).
 
 #### 3. `GET /v1/series/{id}` (Public)
 
-- [ ] Handler & route registration: `GET /v1/series/{id}`
-- [ ] Repository query to fetch series by ID along with its list of seasons (without episodes)
-- [ ] Format response structure (`SeriesDetailResponse` with season metadata)
-- [ ] Redis caching layer (`catalog:series:{id}`)
+- [x] Handler & route registration: `GET /v1/series/{id}`
+- [x] Repository query to fetch series by ID along with its list of seasons (without episodes)
+- [x] Format response structure (`SeriesDetailResponse` with season metadata)
+- [x] Redis caching layer (`catalog:series:{id}`)
 
 Fetches series details including only its season summaries (IDs, names, release years). Episodes are loaded on-demand per season via `GET /v1/seasons/{id}`.
 

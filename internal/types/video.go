@@ -79,6 +79,7 @@ type VideoResponse struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 	Genres          []Genre   `json:"genres"`
 	SeasonId        *string   `json:"season_id"`
+	SeriesId        *string   `json:"-"` // No need to send in response
 }
 
 type StreamResponse struct {

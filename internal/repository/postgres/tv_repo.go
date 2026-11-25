@@ -124,3 +124,38 @@ func (tv *TvRepository) GetSeason(ctx context.Context, seasonId string) (*types.
 
 	return &res, nil
 }
+
+func (tv *TvRepository) GetSeries(ctx context.Context, seriesId string) (*types.TvShowWithSeasons, error) {
+	query := `
+		SELECT ser.id, ser.name, ser.description,
+		COALESCE(
+			JSON_AGG(
+				json_build_object(
+					'id', sea.id,
+					'name', sea.name,
+					'release_year', sea.release_year
+				)
+			) FILTER (WHERE sea.id IS NOT NULL),
+			'[]'::json
+		) AS seasons
+		FROM series ser
+		LEFT JOIN seasons sea ON ser.id = sea.series_id
+		WHERE ser.id = $1
+		GROUP BY ser.id
+	`
+
+	var res types.TvShowWithSeasons
+	var seasonsJSON []byte
+
+	if err := tv.db.QueryRowContext(ctx, query, seriesId).Scan(&res.Id, &res.Name, &res.Description, &seasonsJSON); err != nil {
+		return nil, err
+	}
+
+	if len(seasonsJSON) > 0 {
+		if err := json.Unmarshal(seasonsJSON, &res.Seasons); err != nil {
+			return nil, err
+		}
+	}
+
+	return &res, nil
+}

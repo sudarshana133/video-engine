@@ -17,6 +17,10 @@ const (
 	SeriesCacheKey CacheKeys = "series"
 )
 
+func SeriesKey(id string) string {
+	return fmt.Sprintf("series:%s", id)
+}
+
 func SeasonKey(id string) string {
 	return fmt.Sprintf("seasons:%s", id)
 }
