@@ -13,16 +13,18 @@ import (
 )
 
 type TvService struct {
-	tvRepo repository.TvRepository
-	logger *slog.Logger
-	cache  cache.Cache
+	tvRepo     repository.TvRepository
+	logger     *slog.Logger
+	cache      cache.Cache
+	cdnBaseUrl string
 }
 
-func NewTvService(tvRepo repository.TvRepository, logger *slog.Logger, cache cache.Cache) *TvService {
+func NewTvService(tvRepo repository.TvRepository, logger *slog.Logger, cache cache.Cache, cdnBaseUrl string) *TvService {
 	return &TvService{
-		tvRepo: tvRepo,
-		logger: logger,
-		cache:  cache,
+		tvRepo:     tvRepo,
+		logger:     logger,
+		cache:      cache,
+		cdnBaseUrl: cdnBaseUrl,
 	}
 }
 
@@ -81,7 +83,16 @@ func (tvs *TvService) GetSeason(ctx context.Context, seasonId string) (*types.Tv
 	key := constants.SeasonKey(seasonId)
 
 	return cache.GetOrSet(ctx, tvs.cache, key, time.Hour*24, func(ctx context.Context) (*types.TvSeason, error) {
-		return tvs.tvRepo.GetSeason(ctx, seasonId)
+		season, err := tvs.tvRepo.GetSeason(ctx, seasonId)
+		if err != nil {
+			return nil, err
+		}
+		for _, episode := range season.Episodes {
+			if episode.ThumbnailUrl != "" {
+				episode.ThumbnailUrl = fmt.Sprintf("%s/%s", tvs.cdnBaseUrl, episode.ThumbnailUrl)
+			}
+		}
+		return season, nil
 	})
 }
 

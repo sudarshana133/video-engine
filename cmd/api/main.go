@@ -103,7 +103,7 @@ func main() {
 
 	// Tv Shows
 	tvRepo := postgres.NewTvRepository(db)
-	tvService := service.NewTvService(tvRepo, logger, redisCache)
+	tvService := service.NewTvService(tvRepo, logger, redisCache, cfg.Aws.CdnBaseUrl)
 	tvHandler := handlers.NewTvHandler(tvService)
 	tvHandler.RegisterRoutes(mux, authMiddleware)
 

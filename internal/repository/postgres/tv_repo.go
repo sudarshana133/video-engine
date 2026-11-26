@@ -101,6 +101,7 @@ func (tv *TvRepository) GetSeason(ctx context.Context, seasonId string) (*types.
 						'created_at', v.created_at AT TIME ZONE 'UTC',
 						'updated_at', v.updated_at AT TIME ZONE 'UTC'
 					)
+					ORDER BY v.created_at ASC
 				) FILTER (WHERE v.id IS NOT NULL),
 				'[]'::json
 			) AS episodes

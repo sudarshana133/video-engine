@@ -149,6 +149,7 @@ func (vh *VideoRepository) GetVideos(ctx context.Context) ([]*types.VideoRespons
 		LEFT JOIN video_genres vg ON v.id = vg.video_id
 		LEFT JOIN genres g ON vg.genre_id = g.id
 		GROUP BY v.id
+		HAVING v.video_type != 'tv'
 	`
 
 	rows, err := vh.db.QueryContext(ctx, videoQuery)
