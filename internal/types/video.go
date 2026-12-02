@@ -89,6 +89,7 @@ type StreamResponse struct {
 	StreamUrl       string `json:"stream_url"`
 	ThumbnailUrl    string `json:"thumbnail_url"`
 	ProgressSeconds int    `json:"progress_seconds"`
+	VideoType       string `json:"video_type"`
 }
 
 type InitiateVideoUpload struct {

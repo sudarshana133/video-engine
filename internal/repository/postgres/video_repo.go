@@ -307,7 +307,7 @@ func (vh *VideoRepository) UpdateVideoPublished(ctx context.Context, videoId str
 
 func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string, userId string) (*types.StreamResponse, error) {
 	query := `
-		SELECT v.id, v.title, v.status, v.duration_seconds, v.stream_url, v.thumbnail_url,
+		SELECT v.id, v.title, v.status, v.duration_seconds, v.stream_url, v.thumbnail_url, v.video_type,
 		COALESCE(w.progress_seconds, 0) AS progress_seconds
 		FROM videos v
 		LEFT JOIN watch_progress w ON v.id = w.video_id AND w.user_id = $2
@@ -315,7 +315,7 @@ func (vh *VideoRepository) GetStreamInfo(ctx context.Context, videoId string, us
 	`
 	var streamInfo types.StreamResponse
 
-	err := vh.db.QueryRowContext(ctx, query, videoId, userId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl, &streamInfo.ProgressSeconds)
+	err := vh.db.QueryRowContext(ctx, query, videoId, userId).Scan(&streamInfo.ID, &streamInfo.Title, &streamInfo.Status, &streamInfo.DurationSeconds, &streamInfo.StreamUrl, &streamInfo.ThumbnailUrl, &streamInfo.VideoType, &streamInfo.ProgressSeconds)
 
 	if err != nil {
 		return nil, err
