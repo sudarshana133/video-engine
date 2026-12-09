@@ -4,6 +4,7 @@ services:
     image: postgres:latest
     ports:
       - 5432:5432
+    restart: unless-stopped
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=1234
@@ -20,6 +21,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - floci_data:/app/data
+    restart: unless-stopped
     environment:
       FLOCI_STORAGE_MODE: hybrid
 
@@ -36,6 +38,7 @@ services:
   # redis-insight -> only for local development
   redisinsight:
     image: redis/redisinsight:latest
+    restart: unless-stopped
     ports:
       - 5540:5540
     volumes:

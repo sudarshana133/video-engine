@@ -9,8 +9,8 @@ import (
 
 	"github.com/sudarshana133/video-engine/internal/cache"
 	"github.com/sudarshana133/video-engine/internal/constants"
+	"github.com/sudarshana133/video-engine/internal/dispatcher"
 	"github.com/sudarshana133/video-engine/internal/middleware"
-	"github.com/sudarshana133/video-engine/internal/queue"
 	"github.com/sudarshana133/video-engine/internal/repository"
 	"github.com/sudarshana133/video-engine/internal/storage"
 	"github.com/sudarshana133/video-engine/internal/types"
@@ -18,18 +18,20 @@ import (
 
 type VideoService struct {
 	videoRepo  repository.VideoRepository
+	jobRepo    repository.JobRepository
 	storage    storage.StorageRepository
-	queue      queue.Queue
+	dispatcher dispatcher.Dispatcher
 	cdnBaseUrl string
 	cache      cache.Cache
 	logger     *slog.Logger
 }
 
-func NewVideoService(videoRepo repository.VideoRepository, storage storage.StorageRepository, queue queue.Queue, cdnBaseUrl string, cache cache.Cache, logger *slog.Logger) *VideoService {
+func NewVideoService(videoRepo repository.VideoRepository, jobRepo repository.JobRepository, storage storage.StorageRepository, lambda dispatcher.Dispatcher, cdnBaseUrl string, cache cache.Cache, logger *slog.Logger) *VideoService {
 	return &VideoService{
 		videoRepo:  videoRepo,
+		jobRepo:    jobRepo,
 		storage:    storage,
-		queue:      queue,
+		dispatcher: lambda,
 		cdnBaseUrl: cdnBaseUrl,
 		cache:      cache,
 		logger:     logger,
@@ -163,11 +165,24 @@ func (vs *VideoService) UpdateVideoStatus(ctx context.Context, videoId string) e
 	if err != nil {
 		return err
 	}
-	// Send video id to queue
-	err = vs.queue.SendMessage(ctx, videoId)
+
+	// Create job for the uploaded video
+	_, _, err = vs.jobRepo.CreateJob(ctx, &types.CreateJobInput{
+		VideoId:          videoId,
+		SourceGeneration: videoId,
+		SourceObjectKey:  key,
+	})
 
 	if err != nil {
 		return err
+	}
+
+	// Send video id to queue
+	err = vs.dispatcher.Dispatch(ctx)
+
+	if err != nil {
+		// Just log the error and return the response
+		vs.logger.Error("failed to trigger lambda", "video Id", videoId, "error", err)
 	}
 
 	return nil
@@ -316,11 +331,23 @@ func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId st
 		return err
 	}
 
-	err = vs.queue.SendMessage(ctx, key)
+	// Create job for the uploaded video
+	_, _, err = vs.jobRepo.CreateJob(ctx, &types.CreateJobInput{
+		VideoId:          key,
+		SourceGeneration: uploadId,
+		SourceObjectKey:  key,
+	})
+
 	if err != nil {
-		vs.logger.Error(fmt.Sprintf("error %v", err))
 		return err
 	}
+
+	err = vs.dispatcher.Dispatch(ctx)
+	if err != nil {
+		// Just log the failure of lambda and return response to user
+		vs.logger.Error(fmt.Sprintf("error %v", err))
+	}
+
 	vs.logger.Info("video id queued")
 
 	err = vs.videoRepo.UpdateVideoUploadStatus(ctx, uploadId, types.UploadQueued)

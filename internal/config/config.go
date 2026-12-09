@@ -22,12 +22,13 @@ type AwsConfig struct {
 }
 
 type Config struct {
-	PORT      string
-	Env       string
-	DbUrl     string
-	JwtSecret string
-	Aws       AwsConfig
-	RedisUrl  string
+	PORT               string
+	Env                string
+	DbUrl              string
+	JwtSecret          string
+	Aws                AwsConfig
+	RedisUrl           string
+	LambdaFunctionName string
 }
 
 func MustLoad() Config {
@@ -103,6 +104,11 @@ func MustLoad() Config {
 		panic("AWS_S3_ENDPOINT is required")
 	}
 
+	lambdaFunctionName := os.Getenv("LAMBDA_FUNCTION_NAME")
+	if lambdaFunctionName == "" {
+		lambdaFunctionName = "video-worker-dispatcher"
+	}
+
 	return Config{
 		PORT:      port,
 		Env:       env,
@@ -121,6 +127,7 @@ func MustLoad() Config {
 				Endpoint:   s3Endpoint,
 			},
 		},
-		RedisUrl: redisUrl,
+		RedisUrl:           redisUrl,
+		LambdaFunctionName: lambdaFunctionName,
 	}
 }

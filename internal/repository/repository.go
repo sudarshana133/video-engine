@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/sudarshana133/video-engine/internal/types"
 )
@@ -35,4 +36,12 @@ type TvRepository interface {
 	CreateTvSeason(ctx context.Context, seriesId string, newTvSeason *types.CreateSeasonRequest) (*types.CreateSeasonResponse, error)
 	GetSeason(ctx context.Context, seasonId string) (*types.TvSeason, error)
 	GetSeries(ctx context.Context, seriesId string) (*types.TvShowWithSeasons, error)
+}
+
+type JobRepository interface {
+	CreateJob(ctx context.Context, input *types.CreateJobInput) (*types.TranscodingJob, bool, error)
+	GetJob(ctx context.Context, jobId string) (*types.TranscodingJob, error)
+	ClaimNextJob(ctx context.Context, workerId string) (*types.TranscodingJob, error)
+	CompleteJob(ctx context.Context, input *types.CompleteJobInput) (*string, error)
+	FailAttempt(ctx context.Context, jobId string, retryable bool, retryDelay time.Duration) error
 }

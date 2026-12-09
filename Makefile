@@ -9,8 +9,8 @@ migrate-down:
 run:
 	@go run ./cmd/api
 
-run-worker:
-	@go run ./cmd/worker
+run-launcher:
+	@go run ./cmd/launcher
 
 # Production builds
 build:

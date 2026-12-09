@@ -13,10 +13,10 @@ import (
 	"github.com/sudarshana133/video-engine/internal/cache/redis"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/db"
+	"github.com/sudarshana133/video-engine/internal/dispatcher/lambda"
 	"github.com/sudarshana133/video-engine/internal/handlers"
 	"github.com/sudarshana133/video-engine/internal/logger"
 	"github.com/sudarshana133/video-engine/internal/middleware"
-	"github.com/sudarshana133/video-engine/internal/queue/sqs"
 	"github.com/sudarshana133/video-engine/internal/repository/postgres"
 	"github.com/sudarshana133/video-engine/internal/service"
 	"github.com/sudarshana133/video-engine/internal/storage/s3"
@@ -42,12 +42,12 @@ func main() {
 	}
 	storageRepo := s3.NewStorageRepository(s3Client, cfg.Aws.Bucket)
 
-	sqsClient, err := sqs.NewSQSClient(context.Background(), cfg.Aws.DefaultRegion, cfg.Env)
+	// Creete lambda client
+	lambda, err := lambda.NewLambdaDispatcher(context.Background(), cfg.Aws.DefaultRegion, cfg.Env, cfg.LambdaFunctionName)
 	if err != nil {
-		logger.Error("Failed to create sqs client", "error", err)
-		os.Exit(1)
+		logger.Error("Failed to create lambda dispatcher", "error", err)
+		return
 	}
-	sqsQueue := sqs.NewSQSQueue(sqsClient, cfg.Aws.QueueUrl)
 
 	// Create the redis client
 	redisClient, err := redis.CreateNewRedisClient(cfg.RedisUrl)
@@ -81,6 +81,9 @@ func main() {
 
 	handler := c.Handler(mux)
 
+	// Job repo
+	jobRepo := postgres.NewJobRepository(db)
+
 	// Middlewares
 	authMiddleware := middleware.NewAuthMiddleware(cfg.JwtSecret)
 
@@ -97,7 +100,7 @@ func main() {
 
 	// Videos
 	videoRepo := postgres.NewVideoRepository(db)
-	videoService := service.NewVideoService(videoRepo, storageRepo, sqsQueue, cfg.Aws.CdnBaseUrl, redisCache, logger)
+	videoService := service.NewVideoService(videoRepo, jobRepo, storageRepo, lambda, cfg.Aws.CdnBaseUrl, redisCache, logger)
 	videoHandler := handlers.NewVideoHandler(videoService)
 	videoHandler.RegisterRoutes(mux, authMiddleware)
 
