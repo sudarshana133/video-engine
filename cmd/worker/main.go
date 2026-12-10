@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/sudarshana133/video-engine/internal/cache/redis"
 	"github.com/sudarshana133/video-engine/internal/config"
 	"github.com/sudarshana133/video-engine/internal/constants"
@@ -23,7 +26,8 @@ func run(ctx context.Context, mediaRepo *media.Media, jobRepo *postgres.JobRepos
 	hostname, _ := os.Hostname()
 	workerId := fmt.Sprintf("%s-%d", hostname, os.Getpid())
 
-	job, err := jobRepo.ClaimNextJob(ctx, workerId)
+	executionToken := uuid.NewString()
+	job, err := jobRepo.ClaimNextJob(ctx, workerId, executionToken, 60*time.Second)
 
 	if err != nil {
 		logger.Error("failed to get job", "error", err)
@@ -35,33 +39,72 @@ func run(ctx context.Context, mediaRepo *media.Media, jobRepo *postgres.JobRepos
 		return
 	}
 
+	jobCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	ticker := time.NewTicker(15 * time.Second)
+
+	// Heartbeat
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if err := jobRepo.RenewLease(jobCtx, &types.RenewJobInput{
+					JobId:          job.ID,
+					ExecutionToken: executionToken,
+					LeaseDuration:  60 * time.Second,
+				}); err != nil {
+					if errors.Is(err, types.ErrJobOwnershipLost) {
+						logger.Error("job ownership lost", "jobId", job.ID, "error", err)
+						cancel()
+						return
+					}
+					logger.Warn("failed to renew job lease", "jobId", job.ID, "error", err)
+				}
+			case <-jobCtx.Done():
+				return
+			}
+		}
+	}()
+
 	logger.Info("started processing", "job", job)
 
 	videoId := job.VideoId
 
-	metadata, err := mediaRepo.ProcessVideo(ctx, videoId)
+	metadata, err := mediaRepo.ProcessVideo(jobCtx, videoId, executionToken)
+	cancel()
 
 	if err != nil {
 		logger.Error("Failed to process video", "error", err)
-		jobRepo.FailAttempt(ctx, job.ID, false, 0)
+		if err := jobRepo.FailAttempt(ctx, job.ID, false, 0, err.Error(), executionToken); err != nil {
+			logger.Error("Failed to record failed attempt", "error", err)
+		}
 		return
 	}
 
 	logger.Info("processing complete", "videoId", videoId, "duration", metadata.Duration)
 
-	thumbnailUrl := fmt.Sprintf("hls/%s/thumbnail.jpg", videoId)
-	streamUrl := fmt.Sprintf("hls/%s/master.m3u8", videoId)
+	thumbnailUrl := fmt.Sprintf("hls/%s/%s/thumbnail.jpg", videoId, executionToken)
+	streamUrl := fmt.Sprintf("hls/%s/%s/master.m3u8", videoId, executionToken)
 
 	seasonID, err := jobRepo.CompleteJob(ctx, &types.CompleteJobInput{
 		JobId:           job.ID,
 		DurationSeconds: int(metadata.Duration),
 		ManifestKey:     streamUrl,
 		ThumbnailKey:    thumbnailUrl,
+		ExecutionToken:  executionToken,
 	})
 
 	if err != nil {
 		logger.Error("Failed to update video published", "error", err)
 		return
+	}
+
+	// Delete original file once job is completed
+	if err = mediaRepo.DeleteOriginalVideo(ctx, videoId); err != nil {
+		// Just do logging for failed delete no need to block later operations
+		logger.Error("failed to delete the original video", "video id ", videoId, "error", err)
 	}
 
 	logger.Info("video published successfully", "videoId", videoId)

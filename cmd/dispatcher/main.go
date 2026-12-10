@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"fmt"
-	"net/http"
+	"os"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/sudarshana133/video-engine/internal/config"
+	"github.com/sudarshana133/video-engine/internal/dispatcher"
 	"github.com/sudarshana133/video-engine/internal/logger"
 )
 
@@ -19,29 +19,35 @@ func main() {
 	cfg := config.MustLoadDispatcherConfig()
 	logger := logger.NewLogger(cfg.Env)
 
+	jobsClient, err := dispatcher.NewCloudRunJobsClient(context.Background(), cfg.IsLocal(), cfg.GcpEndpoint)
+	if err != nil {
+		logger.Error("failed to initialize cloud run jobs client", "error", err)
+		os.Exit(1)
+	}
+	defer jobsClient.Close()
+
 	handleRequest := func(ctx context.Context, event WakeEvent) error {
-		req, err := http.NewRequestWithContext(ctx, "POST", cfg.LaunchUrl, nil)
+		start := time.Now()
+
+		opName, resourceName, err := dispatcher.RunCloudRunJob(ctx, jobsClient, cfg.GcpProjectId, cfg.GcpRegion, cfg.GcpJobName)
+
+		latencyMs := time.Since(start).Milliseconds()
 		if err != nil {
+			logger.Error("failed to dispatch cloud run job",
+				"dispatch_id", event.DispatchId,
+				"resource_name", resourceName,
+				"latency_ms", latencyMs,
+				"error", err,
+			)
 			return err
 		}
 
-		req.Header.Set("Authorization", "Bearer "+cfg.LaunchAuthToken)
-		req.Header.Set("Content-Type", "application/json")
-
-		client := http.Client{
-			Timeout: 5 * time.Second,
-		}
-		res, err := client.Do(req)
-		if err != nil {
-			return err
-		}
-		defer res.Body.Close()
-
-		logger.Info("dispatched", "status code", res.StatusCode)
-
-		if res.StatusCode >= 400 {
-			return fmt.Errorf("launcher returned status %d", res.StatusCode)
-		}
+		logger.Info("dispatched cloud run job",
+			"dispatch_id", event.DispatchId,
+			"resource_name", resourceName,
+			"operation_name", opName,
+			"latency_ms", latencyMs,
+		)
 		return nil
 	}
 
