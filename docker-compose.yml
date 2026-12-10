@@ -25,6 +25,30 @@ services:
     environment:
       FLOCI_STORAGE_MODE: hybrid
 
+  # Floci GCP
+  floci-gcp:
+    image: floci/floci-gcp:latest
+    ports:
+      - "4588:4588"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-gcp-data:/app/data
+    restart: unless-stopped
+    environment:
+      FLOCI_GCP_SERVICES_CLOUDRUN_MOCK: false
+      FLOCI_GCP_SERVICES_DOCKER_NETWORK: video-engine_default
+
+  # Floci UI
+  floci-ui:
+    image: floci/floci-ui
+    ports:
+      - 4500:4500
+    environment:
+      FLOCI_ENDPOINT: http://floci:4566
+      AWS_ENDPOINT_URL: http://floci:4566
+      FLOCI_GCP_ENDPOINT: http://floci-gcp:4588
+      FLOCI_GCP_PROJECT: floci-local
+
   # redis
   redis:
     image: redis:latest
@@ -49,3 +73,4 @@ volumes:
   floci_data:
   redis-data:
   redisinsight:
+  floci-gcp-data:

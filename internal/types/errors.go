@@ -32,3 +32,8 @@ var (
 	ErrInvalidPartNumber   = errors.New("invalid part number")
 	ErrDuplicatePartNumber = errors.New("duplicate part number")
 )
+
+var (
+	ErrJobNotFound      = errors.New("job not found or not in processing state")
+	ErrJobOwnershipLost = errors.New("job ownership lost")
+)

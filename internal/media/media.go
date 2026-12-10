@@ -21,7 +21,18 @@ func NewMedia(storage storage.StorageRepository) *Media {
 	}
 }
 
-func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadata, error) {
+/*Delete the original file from storage */
+func (m *Media) DeleteOriginalVideo(ctx context.Context, videoId string) error {
+	err := m.storage.DeleteObject(ctx, videoId)
+	if err != nil {
+		slog.Error("failed to delete original video", "error", err)
+		return err
+	}
+	slog.Info("Deleted the original video", "video id ", videoId)
+	return nil
+}
+
+func (m *Media) ProcessVideo(ctx context.Context, videoId string, executionToken string) (*VideoMetadata, error) {
 	jobDir, err := os.MkdirTemp("", "job-"+videoId)
 
 	if err != nil {
@@ -56,17 +67,10 @@ func (m *Media) ProcessVideo(ctx context.Context, videoId string) (*VideoMetadat
 		return nil, fmt.Errorf("failed to transcode hls: %w", err)
 	}
 
-	s3Prefix := fmt.Sprintf("hls/%s", videoId)
+	s3Prefix := fmt.Sprintf("hls/%s/%s", videoId, executionToken)
 	if err := m.storage.UploadDirectory(ctx, outputDir, s3Prefix); err != nil {
 		return nil, fmt.Errorf("failed to upload hls: %w", err)
 	}
-
-	// Delete the original file from storage
-	err = m.storage.DeleteObject(ctx, videoId)
-	if err != nil {
-		slog.Error("failed to delete original video", "error", err)
-	}
-	slog.Info("Delete the original video", "video id ", videoId)
 
 	return videoMetadata, nil
 }

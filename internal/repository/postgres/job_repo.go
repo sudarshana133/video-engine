@@ -27,7 +27,8 @@ const jobSelectColumns = `
 	id, video_id, source_generation, source_object_key,
 	status, attempt_count, max_attempts, next_retry_at,
 	created_at, updated_at, worker_id, result_manifest_key,
-	result_thumbnail_key, started_at, finished_at
+	result_thumbnail_key, started_at, finished_at, execution_token,
+	lease_expires_at, heartbeat_at, last_error
 `
 
 func scanTranscodingJob(s rowScanner) (*types.TranscodingJob, error) {
@@ -48,6 +49,10 @@ func scanTranscodingJob(s rowScanner) (*types.TranscodingJob, error) {
 		&job.ResultThumbnailKey,
 		&job.StartedAt,
 		&job.FinishedAt,
+		&job.ExecutionToken,
+		&job.LeaseExpiresAt,
+		&job.HeartBeatAt,
+		&job.LastError,
 	)
 	if err != nil {
 		return nil, err
@@ -103,7 +108,7 @@ func (jbr *JobRepository) GetJob(ctx context.Context, jobId string) (*types.Tran
 	return job, nil
 }
 
-func (jbr *JobRepository) ClaimNextJob(ctx context.Context, workerId string) (*types.TranscodingJob, error) {
+func (jbr *JobRepository) ClaimNextJob(ctx context.Context, workerId string, executionToken string, leaseDuration time.Duration) (*types.TranscodingJob, error) {
 	query := `
 		WITH candidate AS (
 			SELECT id
@@ -121,17 +126,21 @@ func (jbr *JobRepository) ClaimNextJob(ctx context.Context, workerId string) (*t
 			attempt_count = j.attempt_count + 1,
 			worker_id = $1,
 			started_at = COALESCE(j.started_at, now()),
-			updated_at = now()
+			updated_at = now(),
+			execution_token = $2::uuid,
+			lease_expires_at = now() + ($3 * interval '1 second'),
+			heartbeat_at = now()
 		FROM candidate
 		WHERE j.id = candidate.id
 		RETURNING j.id, j.video_id, j.source_generation, j.source_object_key,
 			j.status, j.attempt_count, j.max_attempts, j.next_retry_at,
 			j.created_at, j.updated_at, j.worker_id, j.result_manifest_key,
-			j.result_thumbnail_key, j.started_at, j.finished_at
+			j.result_thumbnail_key, j.started_at, j.finished_at, j.execution_token,
+			j.lease_expires_at, j.heartbeat_at, j.last_error
 	`
 
 	job, err := scanTranscodingJob(
-		jbr.db.QueryRowContext(ctx, query, workerId),
+		jbr.db.QueryRowContext(ctx, query, workerId, executionToken, leaseDuration.Seconds()),
 	)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -157,12 +166,15 @@ func (jbr *JobRepository) CompleteJob(ctx context.Context, input *types.Complete
 		 	result_thumbnail_key = $3,
 		  	finished_at = now(),
 		   	updated_at = now(),
-		    worker_id = NULL
-	    WHERE id = $1 AND status = 'PROCESSING'
+		    worker_id = NULL,
+			last_error = NULL,
+			execution_token = NULL,
+			lease_expires_at = NULL
+	    WHERE id = $1 AND status = 'PROCESSING' AND execution_token = $4::uuid AND lease_expires_at > now()
 	    RETURNING video_id`
 
 	var videoId string
-	err = tx.QueryRowContext(ctx, jobQuery, input.JobId, input.ManifestKey, input.ThumbnailKey).Scan(&videoId)
+	err = tx.QueryRowContext(ctx, jobQuery, input.JobId, input.ManifestKey, input.ThumbnailKey, input.ExecutionToken).Scan(&videoId)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +200,7 @@ func (jbr *JobRepository) CompleteJob(ctx context.Context, input *types.Complete
 	return seasonId, nil
 }
 
-func (jbr *JobRepository) FailAttempt(ctx context.Context, jobId string, retryable bool, retryDelay time.Duration) error {
+func (jbr *JobRepository) FailAttempt(ctx context.Context, jobId string, retryable bool, retryDelay time.Duration, errMsg string, executionToken string) error {
 	query := `
 		UPDATE transcoding_jobs
 		SET status = CASE
@@ -204,11 +216,14 @@ func (jbr *JobRepository) FailAttempt(ctx context.Context, jobId string, retryab
 				ELSE now()
 			END,
 			worker_id = NULL,
-			updated_at = now()
-		WHERE id = $1 AND status = 'PROCESSING'
+			updated_at = now(),
+			last_error = $4,
+			execution_token = NULL,
+			lease_expires_at = NULL
+		WHERE id = $1 AND status = 'PROCESSING' AND execution_token = $5 AND lease_expires_at > now()
 	`
 
-	res, err := jbr.db.ExecContext(ctx, query, jobId, retryable, retryDelay.Seconds())
+	res, err := jbr.db.ExecContext(ctx, query, jobId, retryable, retryDelay.Seconds(), errMsg, executionToken)
 	if err != nil {
 		return err
 	}
@@ -218,8 +233,33 @@ func (jbr *JobRepository) FailAttempt(ctx context.Context, jobId string, retryab
 		return err
 	}
 	if rowsAffected == 0 {
-		return errors.New("job not found or not in processing state")
+		return types.ErrJobNotFound
 	}
 
+	return nil
+}
+
+func (jbr *JobRepository) RenewLease(ctx context.Context, input *types.RenewJobInput) error {
+	query := `
+		UPDATE transcoding_jobs
+		SET lease_expires_at = now() + ($3 * interval '1 second'),
+			heartbeat_at = now(),
+			updated_at = now()
+		WHERE id = $1 AND status = 'PROCESSING' AND execution_token = $2::uuid and lease_expires_at > now()
+	`
+
+	res, err := jbr.db.ExecContext(ctx, query, input.JobId, input.ExecutionToken, input.LeaseDuration.Seconds())
+	if err != nil {
+		return err
+	}
+	rowsAffected, err := res.RowsAffected()
+
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return types.ErrJobOwnershipLost
+	}
 	return nil
 }

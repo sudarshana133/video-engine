@@ -17,7 +17,6 @@ type AwsConfig struct {
 	SecretKey     string
 	DefaultRegion string
 	Bucket        string
-	QueueUrl      string
 	S3Config
 }
 
@@ -74,11 +73,6 @@ func MustLoad() Config {
 		panic("AWS_BUCKET is required")
 	}
 
-	awsQueueUrl := os.Getenv("AWS_QUEUE_URL")
-	if awsQueueUrl == "" {
-		panic("AWS_QUEUE_URL is required")
-	}
-
 	cdnUrl := os.Getenv("AWS_CDN_BASE_URL")
 	if cdnUrl == "" {
 		panic("AWS_CDN_BASE_URL is required")
@@ -119,7 +113,6 @@ func MustLoad() Config {
 			SecretKey:     awsSecretKey,
 			DefaultRegion: awsDefaultRegion,
 			Bucket:        awsBucket,
-			QueueUrl:      awsQueueUrl,
 			S3Config: S3Config{
 				CdnBaseUrl: cdnUrl,
 				AccessKey:  s3AccessKey,

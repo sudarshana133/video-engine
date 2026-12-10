@@ -348,7 +348,7 @@ func (vs *VideoService) CompleteMultiPartUpload(ctx context.Context, uploadId st
 		vs.logger.Error(fmt.Sprintf("error %v", err))
 	}
 
-	vs.logger.Info("video id queued")
+	vs.logger.Info("event dispatched", "video id", key)
 
 	err = vs.videoRepo.UpdateVideoUploadStatus(ctx, uploadId, types.UploadQueued)
 	if err != nil {

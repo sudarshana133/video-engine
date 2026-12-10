@@ -23,6 +23,16 @@ CREATE TABLE transcoding_jobs (
     updated_at TIMESTAMP NOT NULL DEFAULT now(),
     started_at TIMESTAMP,
     finished_at TIMESTAMP,
+    lease_expires_at TIMESTAMP,
+    heartbeat_at TIMESTAMP,
+    last_error TEXT,
     UNIQUE (video_id, source_generation),
-    CHECK (attempt_count <= max_attempts)
+    CHECK (attempt_count <= max_attempts),
+    CHECK (
+        CASE
+            WHEN status = 'PROCESSING' THEN execution_token IS NOT NULL
+            AND lease_expires_at IS NOT NULL
+            ELSE TRUE
+        END
+    )
 );

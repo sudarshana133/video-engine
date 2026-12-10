@@ -41,7 +41,8 @@ type TvRepository interface {
 type JobRepository interface {
 	CreateJob(ctx context.Context, input *types.CreateJobInput) (*types.TranscodingJob, bool, error)
 	GetJob(ctx context.Context, jobId string) (*types.TranscodingJob, error)
-	ClaimNextJob(ctx context.Context, workerId string) (*types.TranscodingJob, error)
+	ClaimNextJob(ctx context.Context, workerId string, executionToken string, leaseDuration time.Duration) (*types.TranscodingJob, error)
 	CompleteJob(ctx context.Context, input *types.CompleteJobInput) (*string, error)
-	FailAttempt(ctx context.Context, jobId string, retryable bool, retryDelay time.Duration) error
+	FailAttempt(ctx context.Context, jobId string, retryable bool, retryDelay time.Duration, errMsg string, executionToken string) error
+	RenewLease(ctx context.Context, input *types.RenewJobInput) error
 }

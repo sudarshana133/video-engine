@@ -25,9 +25,13 @@ type TranscodingJob struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 	WorkerId           *string    `json:"worker_id"`
 	ResultManifestKey  *string    `json:"result_manifest_key"`
-	ResultThumbnailKey *string    `json:"result_thumnail_key"`
+	ResultThumbnailKey *string    `json:"result_thumbnail_key"`
 	StartedAt          *time.Time `json:"started_at"`
 	FinishedAt         *time.Time `json:"finished_at"`
+	ExecutionToken     *string    `json:"execution_token"`
+	LeaseExpiresAt     *time.Time `json:"lease_expires_at"`
+	HeartBeatAt        *time.Time `json:"heart_beat_at"`
+	LastError          *string    `json:"last_error"`
 }
 
 type CreateJobInput struct {
@@ -42,4 +46,11 @@ type CompleteJobInput struct {
 	DurationSeconds int
 	ManifestKey     string
 	ThumbnailKey    string
+	ExecutionToken  string
+}
+
+type RenewJobInput struct {
+	JobId          string
+	ExecutionToken string
+	LeaseDuration  time.Duration
 }
