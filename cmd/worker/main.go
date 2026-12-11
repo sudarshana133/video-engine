@@ -128,8 +128,9 @@ func run(ctx context.Context, mediaRepo *media.Media, jobRepo *postgres.JobRepos
 
 	logger.Info("cache cleared successfully")
 }
+
 func main() {
-	cfg := config.MustLoad()
+	cfg := config.MustLoadWorkerConfig()
 	logger := logger.NewLogger(cfg.Env)
 	slog.SetDefault(logger)
 
