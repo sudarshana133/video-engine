@@ -1,0 +1,62 @@
+name: Build worker
+
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ci:
+    name: Validate app
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout reposistory
+        uses: actions/checkout@v4
+
+      - name: Setup go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.0"
+
+      - name: Instal deps
+        run: go mod download
+
+      - name: Build
+        run: go build -v ./...
+
+  build-worker:
+    name: Build docker image for worker
+    runs-on: ubuntu-latest
+    needs: ci
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Google Auth
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          token_format: "access_token"
+          project_id: ${{ secrets.PROJECT_ID }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+
+      - name: Docker auth
+        id: docker-auth
+        uses: docker/login-action@v3
+        with:
+          username: "oauth2accesstoken"
+          password: ${{ steps.auth.outputs.access_token }}
+          registry: ${{ secrets.AR_REPO_LOCATION }}-docker.pkg.dev
+
+      - name: Build and Push image
+        run: |
+          docker build -f Dockerfile.worker -t ${{ secrets.AR_URL }}/${{ secrets.IMAGE_NAME }}:${{ github.sha }} .
+          docker push ${{ secrets.AR_URL }}/${{ secrets.IMAGE_NAME }}:${{ github.sha }}
