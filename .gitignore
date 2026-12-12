@@ -2,3 +2,6 @@
 .env.docker
 build
 .env.**
+.terraform
+*.tfstate*
+*.tfvars
